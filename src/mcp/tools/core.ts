@@ -91,7 +91,7 @@ export function registerCoreTools(tool: ToolRegistrar, context: ToolContext): vo
       mode: context.mode === 'local' ? 'local (runs on this computer)' : 'remote (self-hosted server)',
       howToFix: !status.connected || status.needsReauth ? 'Open the Garmin Connect MCP app and sign in to Garmin (or run `garmin-connect-mcp login`).' : undefined,
       update: update?.available ? { available: true, latestVersion: update.latestVersion, howToUpdate: update.howToUpdate } : undefined,
-      restartNeeded: installedNewerVersion() ? `Version ${installedNewerVersion()} is installed; quit and reopen the AI app to use it.` : undefined,
+      restartNeeded: (newer => newer ? `Version ${newer} is installed; quit and reopen the AI app to use it.` : undefined)(installedNewerVersion()),
     };
   });
 

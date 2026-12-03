@@ -64,3 +64,20 @@ describe('background updates', () => {
     expect(await maybeStartBackgroundUpdate(paths, { ...base, installKind: 'deb', execPath: '/usr/lib/garmin-connect-mcp/garmin-connect-mcp', updater: fakeUpdater({ available: true, latestVersion: '99.0.0' }) })).toBe('unsupported');
   });
 });
+
+describe('restart needed after an in-place update', () => {
+  it('asks the replaced binary for its version (Linux/Windows packages)', async () => {
+    const { installedNewerVersion } = await import('../src/update/background.js');
+    const { writeFile: write, mkdtemp: temp } = await import('node:fs/promises');
+    const binary = join(await temp(join(tmpdir(), 'gcm-bin-')), 'garmin-connect-mcp');
+    await write(binary, 'old');
+    const { statSync } = await import('node:fs');
+    const info = statSync(binary);
+    const stamp = `${info.ino}:${info.size}:${info.mtimeMs}`;
+    expect(installedNewerVersion('deb', binary, stamp, () => '99.0.0')).toBeNull();
+    await write(binary, 'new binary bytes');
+    expect(installedNewerVersion('deb', binary, stamp, () => '99.0.0')).toBe('99.0.0');
+    expect(installedNewerVersion('deb', binary, stamp, () => VERSION)).toBeNull();
+    expect(installedNewerVersion('npm', binary, stamp, () => '99.0.0')).toBeNull();
+  });
+});

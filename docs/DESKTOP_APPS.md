@@ -89,7 +89,7 @@ them off the UI thread and show progress. Never log stdin (it may contain a pass
 | `logout` | – | `{signedOut:true}` |
 | `settings` / `set-settings` | – / partial settings | full settings |
 | `complete-onboarding` | – | settings |
-| `clients` | – | `{clients:[{id, name, installed, configured, upToDate, serverName, configPath, restart:"required"\|"automatic"\|"reload", restartHint, error}]}` |
+| `clients` | – | `{clients:[{id, name, tier, installed, configured, upToDate, serverName, configPath, restart:"required"\|"automatic"\|"session"\|"refresh", restartHint, error}]}` (`tier` 1 = main list, 2 = "Developer tools", shown only when installed; always show `restartHint`) |
 | `connect-client` / `disconnect-client` | `{id}` | client status + `{changed, backupPath}` |
 | `repair-clients` | – | `{repaired:[…]}` |
 | `manual-config` | – | `{config:{mcpServers:{garmin:{command,args}}}}` |

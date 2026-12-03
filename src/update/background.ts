@@ -1,10 +1,11 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { log } from '../log.js';
 import { readJsonFile, writeJsonFile } from '../platform/files.js';
 import type { AppPaths } from '../platform/paths.js';
 import { VERSION } from '../version.js';
+import { isCompiledBinary } from '../runtime.js';
 import { compareVersions, detectInstallKind, Updater, type InstallKind } from './updater.js';
 
 /**
@@ -69,14 +70,39 @@ export function macAgentLoaded(): boolean {
   return spawnSync('/bin/launchctl', ['print', `gui/${uid}/${MAC_AGENT_LABEL}`], { stdio: 'ignore', timeout: 5_000 }).status === 0;
 }
 
+function fileStamp(path: string): string | null {
+  try {
+    const info = statSync(path);
+    return `${info.ino}:${info.size}:${info.mtimeMs}`;
+  } catch {
+    return null;
+  }
+}
+
+/** The engine binary as it was when this process started (packages and installers replace it in place). */
+const STARTUP_STAMP = isCompiledBinary() ? fileStamp(process.execPath) : null;
+
+/** `--version` of the binary now on disk at `path` (null if it can't be run). */
+function diskVersion(path: string): string | null {
+  const result = spawnSync(path, ['--version'], { encoding: 'utf8', timeout: 10_000, windowsHide: true, env: { ...process.env, GARMIN_MCP_AUTO_UPDATE: '0' } });
+  const version = result.status === 0 ? result.stdout.trim().split(/\s+/).pop() : undefined;
+  return version && /^\d+\.\d+\.\d+/.test(version) ? version : null;
+}
+
 /**
- * A newer version installed on disk than the one running (the app updated in the background while the AI app
- * kept this engine running). The AI app must restart to use it. macOS only for now.
+ * A newer version installed on disk than the one running (the app or package updated while the AI app kept this
+ * engine running). The AI app must restart to use it. macOS reads the bundle version; elsewhere, when the binary
+ * was replaced since this process started, the new binary is asked for its version.
  */
-export function installedNewerVersion(kind: InstallKind = detectInstallKind(), execPath = process.execPath): string | null {
-  if (kind !== 'macos-app') return null;
-  const bundle = macAppBundle(execPath);
-  const installed = bundle ? bundleVersion(bundle) : null;
+export function installedNewerVersion(kind: InstallKind = detectInstallKind(), execPath = process.execPath, startupStamp: string | null = STARTUP_STAMP, readVersion: (path: string) => string | null = diskVersion): string | null {
+  let installed: string | null = null;
+  if (kind === 'macos-app') {
+    const bundle = macAppBundle(execPath);
+    installed = bundle ? bundleVersion(bundle) : null;
+  } else if (['windows-setup', 'deb', 'rpm', 'standalone'].includes(kind) && startupStamp) {
+    const now = fileStamp(execPath);
+    if (now && now !== startupStamp) installed = readVersion(execPath);
+  }
   return installed && compareVersions(installed, VERSION) > 0 ? installed : null;
 }
 
