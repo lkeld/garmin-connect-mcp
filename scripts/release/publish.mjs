@@ -19,7 +19,7 @@ const tag = `v${version}`;
 const [major, minor, patch] = version.split('-')[0].split('.').map(Number);
 const buildNumber = major * 10000 + minor * 100 + patch;
 const privateKey = loadPrivateKey();
-const embeddedKey = readFileSync(join(root, 'src/update/public-key.ts'), 'utf8').match(/'([^']+)'/)?.[1];
+const embeddedKey = readFileSync(join(root, 'src/update/public-key.ts'), 'utf8').match(/RELEASE_PUBLIC_KEY = '([^']+)'/)?.[1];
 if (embeddedKey !== publicKeyBase64(privateKey)) throw new Error('The signing key does not match src/update/public-key.ts; run `node scripts/release/keys.mjs sync`');
 
 const out = join(root, 'dist', 'release');
