@@ -5,20 +5,20 @@
 Ask about your sleep, HRV, training load and activities, and let your AI build structured workouts, schedule them on your watch, and log weight, water, blood pressure and food for you.
 
 [**Download for Mac**](https://github.com/lkeld/garmin-connect-mcp/releases/latest/download/Garmin-Connect-MCP-mac.dmg) · macOS 13 or later · Apple silicon and Intel · signed and notarized
+[**Download for Windows**](https://github.com/lkeld/garmin-connect-mcp/releases/latest/download/Garmin-Connect-MCP-windows-x64-setup.exe) · Windows 10 and 11 · no admin rights needed ([Windows on Arm](https://github.com/lkeld/garmin-connect-mcp/releases/latest/download/Garmin-Connect-MCP-windows-arm64-setup.exe))
+**Linux** · `.deb` (Ubuntu, Debian) and `.rpm` (Fedora, openSUSE) for x86-64 and Arm on the [latest release](https://github.com/lkeld/garmin-connect-mcp/releases/latest)
 
 > Unofficial and open source. Not affiliated with, endorsed by, or approved by Garmin. It uses the same private web API as the Garmin Connect app, which Garmin can change at any time.
 
-## Set up in two minutes (Mac)
+## Set up in two minutes
 
-1. Download the app above, open the disk image and drag **Garmin Connect MCP** to Applications.
+1. Download the app above. Mac: open the disk image and drag **Garmin Connect MCP** to Applications. Windows: run the installer (if SmartScreen warns, choose **More info → Run anyway**). Linux: open the package with your software installer.
 2. Open it and choose **Sign in with Garmin**. You sign in on Garmin's own page — two-step verification works as usual, and your password goes only to Garmin.
 3. Choose what your AI may do (view only, view and make changes, or full access).
 4. Click **Connect** next to your AI apps (Claude Desktop, ChatGPT, Claude Code, Cursor, VS Code, LM Studio, …). The app edits their settings for you and restarts Claude if needed.
 5. Ask your AI something like *"How did I sleep last night?"*
 
-No terminal, Docker, database or configuration files needed. After setup you never need to open the app again: a tiny background helper starts when you log in, keeps you signed in to Garmin (so Claude can reach it even when you use Claude remotely) and installs updates silently. It appears as "Garmin Connect MCP" in System Settings → General → Login Items.
-
-Windows and Linux installers (`.exe`, `.deb`, `.rpm`) are on the way; until then use the [command-line install](#command-line-and-servers).
+No terminal, Docker, database or configuration files needed. After setup you never need to open the app again: a tiny background helper starts when you log in, keeps you signed in to Garmin (so Claude can reach it even when you use Claude remotely) and installs updates silently (on Linux, updates need one click and your password). On a Mac it appears as "Garmin Connect MCP" in System Settings → General → Login Items.
 
 ## What your AI can do
 
