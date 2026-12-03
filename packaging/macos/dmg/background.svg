@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="0 0 640 440">
+  <!-- Garmin Connect MCP installer window background (source for background.png and background@2x.png).
+
+       Finder content area: 640 x 420 pt. The bottom 20 pt are bleed, so macOS versions with a shorter title bar
+       never show an unpainted strip. Icon slots (centres of 128 pt icons; keep in sync with settings.py):
+       app (170, 208), Applications (470, 208). Finder draws the icon labels in dark text about 84 pt below each
+       centre, so that area stays light in both light and dark mode.
+
+       Text uses the macOS system font (system-ui = SF Pro). Re-render after editing, on a Mac:
+         rsvg-convert -w 640 -h 440 background.svg -o background.png
+         rsvg-convert -w 1280 -h 880 background.svg -o background@2x.png -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4FBF8"/>
+      <stop offset="1" stop-color="#E5F2EC"/>
+    </linearGradient>
+    <radialGradient id="auroraLeft" cx="110" cy="-60" r="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34D399" stop-opacity="0.34"/>
+      <stop offset="0.35" stop-color="#34D399" stop-opacity="0.21"/>
+      <stop offset="0.7" stop-color="#34D399" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraRight" cx="570" cy="-40" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0FA578" stop-opacity="0.22"/>
+      <stop offset="0.35" stop-color="#0FA578" stop-opacity="0.13"/>
+      <stop offset="0.7" stop-color="#0FA578" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#0FA578" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraLow" cx="320" cy="470" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10B981" stop-opacity="0.12"/>
+      <stop offset="0.5" stop-color="#10B981" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="appGlow" cx="170" cy="210" r="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34D399" stop-opacity="0.3"/>
+      <stop offset="0.45" stop-color="#34D399" stop-opacity="0.16"/>
+      <stop offset="0.8" stop-color="#34D399" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardEdge" x1="0" y1="128" x2="0" y2="324" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="0.25" stop-color="#FFFFFF" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#0B6E63" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="arrow" x1="254" y1="0" x2="386" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34D399" stop-opacity="0.2"/>
+      <stop offset="0.55" stop-color="#1FB989" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#0B8A6E"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-25%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+
+  <!-- backdrop: soft mint with an emerald aurora -->
+  <rect width="640" height="440" fill="url(#base)"/>
+  <rect width="640" height="440" fill="url(#auroraLeft)"/>
+  <rect width="640" height="440" fill="url(#auroraRight)"/>
+  <rect width="640" height="440" fill="url(#auroraLow)"/>
+
+  <!-- frosted card holding both icon slots -->
+  <rect x="48" y="128" width="544" height="196" rx="28" fill="#0B3B34" opacity="0.08" filter="url(#cardShadow)" transform="translate(0 10)"/>
+  <rect x="48" y="128" width="544" height="196" rx="28" fill="#FFFFFF" fill-opacity="0.74"/>
+  <rect x="48.5" y="128.5" width="543" height="195" rx="27.5" fill="none" stroke="url(#cardEdge)"/>
+  <circle cx="170" cy="210" r="104" fill="url(#appGlow)"/>
+
+  <!-- drag arrow: from the app slot to the Applications slot -->
+  <g fill="none" stroke="url(#arrow)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 208 Q320 190 384 208"/>
+    <path d="M377.5 199.1 L384 208 L373.8 212.2"/>
+  </g>
+
+  <g font-family="system-ui, -apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif" text-anchor="middle">
+    <text x="320" y="68" font-size="24" font-weight="600" fill="#0F2A25">Install Garmin Connect MCP</text>
+    <text x="320" y="95" font-size="14" fill="#4A625C">Drag the app onto the Applications folder.</text>
+    <text x="320" y="364" font-size="12" fill="#556B65">Then open Garmin Connect MCP from your Applications folder.</text>
+    <text x="320" y="392" font-size="11" fill="#869A94">Unofficial app · not affiliated with Garmin</text>
+  </g>
+</svg>

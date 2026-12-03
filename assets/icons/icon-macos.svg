@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Garmin Connect MCP: a heart (your health data) with an AI spark at its core.
+       Drawn in tile space (0..1024) and placed on Apple's macOS grid (824 px tile, 100 px margin).
+       Uses an SVG filter for the tile shadow (rendered with rsvg-convert). -->
+  <defs>
+    <path id="tile" d="M657.6 0c128.25 0 192.38 0 241.36 24.96a229 229 0 0 1 100.08 100.08c24.96 48.99 24.96 113.11 24.96 241.36L1024 657.6c0 128.25 0 192.38 -24.96 241.36a229 229 0 0 1 -100.08 100.08c-48.99 24.96 -113.11 24.96 -241.36 24.96L366.4 1024c-128.25 0 -192.38 0 -241.36 -24.96a229 229 0 0 1 -100.08 -100.08c-24.96 -48.99 -24.96 -113.11 -24.96 -241.36L0 366.4c0 -128.25 0 -192.38 24.96 -241.36a229 229 0 0 1 100.08 -100.08c48.99 -24.96 113.11 -24.96 241.36 -24.96Z"/>
+    <path id="heart" d="M512 374C548 318 610 288 666 288C764 288 824 366 824 454C824 566 734 656 636 730C590 765 561 786 526 806Q512 814 498 806C463 786 434 765 388 730C290 656 200 566 200 454C200 366 260 288 358 288C414 288 476 318 512 374Z"/>
+    <linearGradient id="bg" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#1EC48F"/>
+      <stop offset="0.5" stop-color="#0B8A6E"/>
+      <stop offset="1" stop-color="#05463F"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8BF7D2" stop-opacity="0.5"/>
+      <stop offset="0.55" stop-color="#34D399" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/>
+      <stop offset="0.2" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="0.75" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="heartFill" x1="0" y1="288" x2="0" y2="814" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#F2FBF7"/>
+      <stop offset="1" stop-color="#CDEEE0"/>
+    </linearGradient>
+    <radialGradient id="heartShade" cx="430" cy="360" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0.55" stop-color="#0B6E63" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0B6E63" stop-opacity="0.16"/>
+    </radialGradient>
+    <radialGradient id="spark" cx="512" cy="500" r="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4BE6AE"/>
+      <stop offset="1" stop-color="#0C9670"/>
+    </radialGradient>
+    <filter id="tileShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="22" result="b1"/>
+      <feOffset in="b1" dy="20" result="o1"/>
+      <feComponentTransfer in="o1" result="s1"><feFuncA type="linear" slope="0.3"/></feComponentTransfer>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="b2"/>
+      <feOffset in="b2" dy="5" result="o2"/>
+      <feComponentTransfer in="o2" result="s2"><feFuncA type="linear" slope="0.22"/></feComponentTransfer>
+      <feMerge><feMergeNode in="s1"/><feMergeNode in="s2"/></feMerge>
+    </filter>
+  </defs>
+  <g transform="translate(100 100) scale(0.8046875)">
+    <use xlink:href="#tile" fill="#000000" filter="url(#tileShadow)"/>
+    <use xlink:href="#tile" fill="url(#bg)"/>
+    <use xlink:href="#tile" fill="url(#aura)"/>
+    <use xlink:href="#tile" fill="url(#sheen)"/>
+    <path d="M660 4c126.01 0 189.02 0 237.15 24.52a225 225 0 0 1 98.33 98.33c24.52 48.13 24.52 111.14 24.52 237.15L1020 660c0 126.01 0 189.02 -24.52 237.15a225 225 0 0 1 -98.33 98.33c-48.13 24.52 -111.14 24.52 -237.15 24.52L364 1020c-126.01 0 -189.02 0 -237.15 -24.52a225 225 0 0 1 -98.33 -98.33c-24.52 -48.13 -24.52 -111.14 -24.52 -237.15L4 364c0 -126.01 0 -189.02 24.52 -237.15a225 225 0 0 1 98.33 -98.33c48.13 -24.52 111.14 -24.52 237.15 -24.52Z" fill="none" stroke="url(#rim)" stroke-width="8"/>
+    <g transform="translate(0 -12)">
+    <!-- soft shadow under the heart (stacked strokes instead of a blur filter) -->
+    <g transform="translate(0 22)" fill="#023B33" stroke="#023B33" stroke-linejoin="round">
+      <use xlink:href="#heart" stroke-width="8" opacity="0.055"/>
+      <use xlink:href="#heart" stroke-width="16" opacity="0.055"/>
+      <use xlink:href="#heart" stroke-width="24" opacity="0.055"/>
+      <use xlink:href="#heart" stroke-width="32" opacity="0.055"/>
+      <use xlink:href="#heart" stroke-width="40" opacity="0.055"/>
+      <use xlink:href="#heart" stroke-width="48" opacity="0.055"/>
+      <use xlink:href="#heart" stroke-width="56" opacity="0.055"/>
+    </g>
+    <use xlink:href="#heart" fill="url(#heartFill)"/>
+    <use xlink:href="#heart" fill="url(#heartShade)"/>
+    <!-- the AI spark, set into the heart -->
+    <path d="M512 422C524.6 502.64 557.36 535.4 638 548C557.36 560.6 524.6 593.36 512 674C499.4 593.36 466.64 560.6 386 548C466.64 535.4 499.4 502.64 512 422Z" fill="url(#spark)"/>
+    </g>
+  </g>
+</svg>

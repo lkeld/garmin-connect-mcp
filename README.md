@@ -1,153 +1,93 @@
 # Garmin Connect MCP
 
-An open-source, multi-user **unofficial** Garmin Connect connector for Claude and other MCP clients. It provides a hosted Streamable HTTP endpoint with per-user OAuth, Garmin SSO/MFA support, encrypted token storage and a broad source-mapped Connect app API catalog.
+**Use your Garmin data in Claude, ChatGPT, Cursor and other AI apps — privately, on your own computer.**
 
-> Not affiliated with, endorsed by, or approved by Garmin. Garmin’s private app API can change or become unavailable. Do not describe this connector as an official Garmin integration.
+Ask about your sleep, HRV, training load and activities, and let your AI build structured workouts, schedule them on your watch, and log weight, water, blood pressure and food for you.
 
-## What’s included
+[**Download for Mac**](https://github.com/lkeld/garmin-connect-mcp/releases/latest/download/Garmin-Connect-MCP-mac.dmg) · macOS 13 or later · Apple silicon and Intel · signed and notarized
+[**Download for Windows**](https://github.com/lkeld/garmin-connect-mcp/releases/latest/download/Garmin-Connect-MCP-windows-x64-setup.exe) · Windows 10 and 11 · no admin rights needed ([Windows on Arm](https://github.com/lkeld/garmin-connect-mcp/releases/latest/download/Garmin-Connect-MCP-windows-arm64-setup.exe))
+**Linux** · `.deb` (Ubuntu, Debian) and `.rpm` (Fedora, openSUSE) for x86-64 and Arm on the [latest release](https://github.com/lkeld/garmin-connect-mcp/releases/latest)
 
-- **353 request definitions across 17 categories**, covering 280 non-write operations, 73 writes and 11 binary download definitions.
-- Common tools for daily briefs, sleep, HRV, activities, nutrition, devices and training status.
-- Searchable endpoint catalog and per-operation parameter/body help for the wider surface: wellness, ECG, women’s health, body composition, blood pressure, workouts, courses, training plans, calendar, gear, golf, achievements, reports and more.
-- Garmin global (`garmin.com`) and China (`garmin.cn`) region selection.
-- Garmin mobile/portal SSO, service-ticket → DI OAuth2 exchange, MFA and refresh-token handling implemented in this repository. `curl_cffi` is used only as the HTTP/TLS engine; `python-garminconnect` is **not** a runtime dependency.
-- Multi-user OAuth 2.1 for MCP: DCR, mandatory S256 PKCE, explicit consent, one-hour audience-restricted JWT access tokens and rotating refresh tokens.
-- AES-256-GCM encrypted Garmin access/refresh tokens. No Garmin password, health history or activity files are intentionally persisted.
-- Read-only consent by default, optional write scope, exact per-call write/delete confirmations and semantic flags for side-effecting GETs.
-- PostgreSQL persistence, Docker Compose deployment, private database networking and optional Cloudflare Tunnel ingress.
-- Security/unit/catalog tests plus an end-to-end synthetic OAuth/MFA/MCP smoke test.
+> Unofficial and open source. Not affiliated with, endorsed by, or approved by Garmin. It uses the same private web API as the Garmin Connect app, which Garmin can change at any time.
 
-See **[API coverage](docs/API_COVERAGE.md)** for the complete endpoint inventory and its verification provenance.
+## Set up in two minutes
 
-## Important limitations
+1. Download the app above. Mac: open the disk image and drag **Garmin Connect MCP** to Applications. Windows: run the installer (if SmartScreen warns, choose **More info → Run anyway**). Linux: open the package with your software installer.
+2. Open it and choose **Sign in with Garmin**. You sign in on Garmin's own page — two-step verification works as usual, and your password goes only to Garmin.
+3. Choose what your AI may do (view only, view and make changes, or full access).
+4. Click **Connect** next to your AI apps (Claude Desktop, ChatGPT, Claude Code, Cursor, VS Code, LM Studio, …). The app edits their settings for you and restarts Claude if needed.
+5. Ask your AI something like *"How did I sleep last night?"*
 
-This is a broad implementation of the mapped Connect app API, not a guarantee of every Garmin app feature or every device/account. The reference project explicitly leaves some social/account-administration areas unmapped, including parts of comments, likes, followers, groups, inbox/newsfeed, invitations and some integrations. Nutrition search/custom-food administration, dashboard/UI preferences, Index scale setup and some dive/golf/animal-specific functions also need further mapping. These gaps are documented rather than hidden behind a “full compatibility” claim.
+No terminal, Docker, database or configuration files needed. After setup you never need to open the app again: a tiny background helper starts when you log in, keeps you signed in to Garmin (so Claude can reach it even when you use Claude remotely) and installs updates silently (on Linux, updates need one click and your password). On a Mac it appears as "Garmin Connect MCP" in System Settings → General → Login Items.
 
-Garmin may return empty data or 403/404 for unsupported devices, regions, subscriptions or features. No live Garmin account has been used by the automated tests.
+## What your AI can do
 
-### Authorization and public-hosting caveat
-
-Garmin does not offer a general consumer OAuth flow for these private app endpoints. A hosted connector must briefly handle the user’s Garmin password while submitting it to Garmin’s official SSO service; passwords are never stored. Users who do not accept that model should self-host.
-
-Research also found contractual restrictions around collecting Garmin credentials, alternative authorization systems and third-party/AI processing. **Obtain written Garmin approval and legal/privacy review before operating a general public multi-user service.** The initial deployment is private staging, read-only by default. See [Research](docs/RESEARCH.md), [Security](SECURITY.md) and [Privacy & AI transparency](PRIVACY.md).
-
-## Add to Claude
-
-Once deployed with public HTTPS, add this as a custom connector under **Settings → Connectors → Add custom connector**:
-
-```text
-https://garmin.system.style/mcp
-```
-
-Claude will receive a 401 discovery challenge, discover OAuth, send the user through Garmin sign-in/MFA and explicit AI-processing consent, then use its own connector access token. Claude never receives the Garmin access or refresh tokens.
-
-The server must be publicly reachable over HTTPS; Tailscale-only URLs cannot be used by Claude’s hosted apps. Tailscale is suitable for server administration.
-
-## MCP tools
-
-| Tool | Purpose |
+| Area | Examples |
 |---|---|
-| `garmin_daily_brief` | Summary, sleep, HRV, Body Battery and training data with partial-failure handling |
-| `garmin_get_sleep`, `garmin_get_daily_summary`, `garmin_get_hrv_range` | Focused wellness queries |
-| `garmin_list_activities`, `garmin_get_activity` | Activity search, metadata and bounded details |
-| `garmin_get_nutrition`, `garmin_list_devices`, `garmin_get_training_status` | Other common queries |
-| `garmin_list_endpoints`, `garmin_get_endpoint_help` | Discover all catalog operations and exact arguments |
-| `garmin_api_operation` | Invoke a mapped read or explicitly confirmed write operation |
-| `garmin_download` | Chunked base64 downloads with `nextOffset` continuation |
-| `garmin_connection_status`, `garmin_disconnect` | Check status or delete the account’s local token mapping |
-| `garmin_raw_request` | Optional advanced escape hatch; disabled by default |
+| Daily health | Sleep stages and score, HRV, resting heart rate, stress, Body Battery, SpO2, respiration, steps, intensity minutes |
+| Training | Training readiness and status, acute/chronic load, VO2 max, race predictions, endurance and hill score, fitness age |
+| Activities | Search, full details (splits, laps, zones, weather), rename/re-type/privacy/effort/feel, upload and download FIT/GPX/TCX |
+| Workouts | Build run, bike, pool swim, strength, cardio, HIIT, yoga, pilates, mobility and multisport workouts with paces, zones, power, reps and weights; schedule them; send them to your watch |
+| Logging | Weight and body composition, blood pressure, water, manual activities, food (search, log, quick-add — needs Garmin Connect+) |
+| Everything else | 772 Garmin Connect operations: calendar and race events, training plans, gear, devices and settings, goals, badges, challenges, segments, social, courses, women's health, golf, reports and more |
 
-Example operation arguments:
+The AI gets 31 focused tools plus a searchable catalog of every operation (`garmin_find_operations` → `garmin_describe_operation` → `garmin_read` / `garmin_write` / `garmin_delete`).
 
-```json
-{
-  "operation": "get_hrv_data_range",
-  "pathParams": { "start": "2026-11-01", "end": "2026-11-23" }
-}
-```
+### Permissions
 
-```json
-{
-  "operation": "set_primary_training_device",
-  "body": { "deviceId": 123456 },
-  "confirmation": "WRITE set_primary_training_device"
-}
-```
+You decide how much access AI apps get, and can change it at any time:
 
-Only supply a write/delete confirmation after the user approves that specific action. `DELETE <operation>` is required for destructive operations.
+- **View only** — read your data.
+- **View and make changes** (default) — also create and schedule workouts, log data and edit activities.
+- **Full access** — also delete things (activities, workouts, weigh-ins…). Changes that can remove or overwrite data in bulk also need this level.
 
-## Quick start
+Your AI app still asks you before it uses a Garmin tool, unless you tell it not to.
 
-Requirements: Node.js 22.18+, Docker with Compose, and Python 3 for the auth worker (installed in the container).
+## Privacy and security
+
+- Everything runs on your computer. There is no Garmin Connect MCP server or account.
+- You sign in on Garmin's own page; your password is never seen or stored by this app.
+- Garmin's sign-in tokens are encrypted (AES-256-GCM); the key lives in the macOS Keychain (Windows: DPAPI; Linux: the system keyring).
+- Garmin data is fetched only when your AI asks for it and is not stored. It is sent to the AI app you use, whose own privacy terms apply. The background helper only renews the sign-in (about once a day) and checks for updates; it reads no health data.
+- Updates are signed and verified before installing.
+
+Details: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md)
+
+## Supported AI apps
+
+One-click setup: **Claude Desktop, ChatGPT desktop & Codex, Claude Code, VS Code (GitHub Copilot), Cursor, Devin Desktop (Windsurf), Zed, Cline, Goose, LM Studio, Jan, AnythingLLM**, plus Kiro, Kilo Code, opencode, Warp, JetBrains Junie, Gemini CLI and BoltAI. Any other MCP app works with the configuration shown under **Other apps**. See [docs/AI_APPS.md](docs/AI_APPS.md).
+
+## Command line and servers
+
+The same engine is a small command-line program (`garmin-connect-mcp`) for technical users, servers and other platforms:
 
 ```sh
-git clone https://github.com/lkeld/garmin-connect-mcp.git
-cd garmin-connect-mcp
+npm install -g garmin-connect-mcp        # needs Node.js 22.18+ (or download a standalone binary from Releases)
+garmin-connect-mcp login                 # email, password and verification code; nothing is stored but encrypted tokens
+garmin-connect-mcp connect               # list AI apps; `connect claude-desktop`, `connect all`
+garmin-connect-mcp status                # what is connected and allowed
+garmin-connect-mcp doctor                # check for problems
+garmin-connect-mcp config set permissions full
+garmin-connect-mcp update                # update a standalone install
+```
+
+AI apps run `garmin-connect-mcp serve` (MCP over stdio). To use Garmin from claude.ai on the web or your phone, run your own remote server with Docker — see [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
+
+## Troubleshooting
+
+- **Garmin isn't showing in Claude:** quit Claude completely (closing the window is not enough) and open it again, or use **Restart Claude** in the app.
+- **"Sign-in needed":** open the app and choose **Sign In Again**.
+- **Something else:** the app's **Copy Diagnostics** button (or `garmin-connect-mcp doctor`) shows what's wrong without revealing any secrets.
+
+## Development
+
+```sh
 npm ci
-npm run secrets          # creates .env once, mode 0600; never commit it
-npm run check
-docker compose up -d db app
-curl -fsS http://127.0.0.1:3000/health/ready
+npm run check                 # typecheck, tests, build
+npm run compile               # standalone engine binary for this platform (needs Bun)
+packaging/macos/build.sh      # Mac app + DMG (Xcode 16+); set NOTARY_PROFILE to notarize
 ```
 
-For local development, change `.env` to:
+Project layout and design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · desktop apps: [docs/DESKTOP_APPS.md](docs/DESKTOP_APPS.md) · workout format: [docs/WORKOUTS.md](docs/WORKOUTS.md) · operation catalog: [docs/API_COVERAGE.md](docs/API_COVERAGE.md) · releasing: [docs/RELEASING.md](docs/RELEASING.md). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```dotenv
-NODE_ENV=development
-BASE_URL=http://127.0.0.1:3000
-DATABASE_URL=postgres://garmin:<your-postgres-password>@localhost:5432/garmin_mcp
-AUTH_WORKER_PYTHON=python3
-AUTH_WORKER_PATH=auth-worker/worker.py
-```
-
-Install the worker dependencies and start:
-
-```sh
-python3 -m venv auth-worker/.venv
-auth-worker/.venv/bin/pip install -r auth-worker/requirements.txt
-npm run dev
-```
-
-See **[Deployment](docs/DEPLOYMENT.md)** for the Hetzner/Cloudflare topology, DNS/tunnel setup, backups and updates.
-
-## Configuration
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `BASE_URL` | `http://localhost:3000` outside production | Canonical public origin; HTTPS required in production |
-| `DATABASE_URL` | local PostgreSQL URL | Private database connection |
-| `TOKEN_ENCRYPTION_KEY` | required | Base64-encoded 32-byte token-encryption key |
-| `OIDC_COOKIE_KEYS` | required | Comma-separated cookie keys, each at least 32 characters |
-| `OIDC_JWKS` | required | Private ES256 JWK Set used for connector JWTs |
-| `ENABLE_GARMIN_WRITES` | `false` | Advertise/allow Garmin mutations |
-| `ENABLE_RAW_API` | `false` | Enable arbitrary-path escape hatch (not recommended for public hosting) |
-| `EXTRA_OAUTH_REDIRECT_URIS` | empty | Additional exact callbacks for other MCP clients |
-| `TRUST_PROXY` | `1` | Trusted reverse-proxy hops |
-| `MAX_TOOL_RESPONSE_CHARS` | `120000` | Cap below Claude’s hosted tool-result limit |
-
-Keep the same `.env` and database volume across upgrades. Back them up separately and securely.
-
-## Validation
-
-```sh
-npm run check
-SMOKE_AUTH=0 npm run smoke       # public metadata checks against a running server
-SMOKE_AUTH=1 npm run smoke       # full synthetic flow; requires mock worker setup
-```
-
-The full smoke test covers DCR, PKCE, Garmin login and MFA fixtures, required AI consent, code exchange, JWT verification, MCP initialization/tools, refresh rotation and account deletion. It does not contact Garmin or use real credentials. See [Validation](docs/VALIDATION.md).
-
-## Data handling
-
-- **Persisted:** encrypted Garmin tokens, a keyed hash of a stable account ID, region, timestamps, OAuth state and short-lived encrypted MFA state.
-- **Not intentionally persisted:** Garmin passwords, names/emails, health/activity responses, GPS tracks, food logs, ECG data or downloaded files.
-- **AI processing:** requested Garmin data is returned to Claude or another MCP client and processed by an AI system. Explicit consent is mandatory. Downstream retention is governed by that provider’s settings and terms.
-- **Disconnect:** deletes local connector access. It does not delete Claude conversations or prove remote revocation at Garmin.
-
-Read [PRIVACY.md](PRIVACY.md) before connecting an account or operating a public instance.
-
-## Contributing and license
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Never include real Garmin credentials, tokens, health data or private responses in issues or tests.
-
-MIT licensed. The endpoint map uses the MIT-licensed `python-garminconnect` project as a dated reference at commit `82bc11073b597d20f8b080b7aeaac8d4cef4fc3e`; no Garmin endorsement or private API rights are granted by that license or this one.
+MIT licensed. Health information from AI is not medical advice.

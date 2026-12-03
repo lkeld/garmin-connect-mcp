@@ -1,7 +1,8 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const VERSION = 'v1';
 
+/** AES-256-GCM JSON envelope bound to caller-supplied authenticated data. */
 export class SecretBox {
   constructor(private readonly key: Buffer) {
     if (key.length !== 32) throw new Error('SecretBox requires a 32-byte key');
@@ -10,24 +11,20 @@ export class SecretBox {
   encryptJson(value: unknown, aad: string): string {
     const nonce = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.key, nonce);
-    cipher.setAAD(Buffer.from(aad), { plaintextLength: Buffer.byteLength(JSON.stringify(value)) });
     const plaintext = Buffer.from(JSON.stringify(value));
+    cipher.setAAD(Buffer.from(aad), { plaintextLength: plaintext.length });
     const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
     return [VERSION, nonce.toString('base64url'), cipher.getAuthTag().toString('base64url'), encrypted.toString('base64url')].join('.');
   }
 
   decryptJson<T>(serialized: string, aad: string): T {
-    const [version, nonceValue, tagValue, ciphertextValue] = serialized.split('.');
-    if (version !== VERSION || !nonceValue || !tagValue || !ciphertextValue) throw new Error('Invalid encrypted payload');
+    const [version, nonceValue, tagValue, ciphertextValue] = serialized.trim().split('.');
+    if (version !== VERSION || !nonceValue || !tagValue || ciphertextValue === undefined) throw new Error('Invalid encrypted payload');
     const decipher = createDecipheriv('aes-256-gcm', this.key, Buffer.from(nonceValue, 'base64url'));
     decipher.setAAD(Buffer.from(aad));
     decipher.setAuthTag(Buffer.from(tagValue, 'base64url'));
     const plaintext = Buffer.concat([decipher.update(Buffer.from(ciphertextValue, 'base64url')), decipher.final()]);
     return JSON.parse(plaintext.toString('utf8')) as T;
-  }
-
-  subjectHash(subject: string): string {
-    return createHmac('sha256', this.key).update(`garmin-account-v1:${subject}`).digest('hex');
   }
 }
 

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Garmin Connect MCP
+GenericName=AI App Connector
+Comment=Use your Garmin Connect data in Claude and other AI apps
+Exec=garmin-connect-mcp-app
+Icon=io.github.lkeld.GarminConnectMCP
+Terminal=false
+Categories=Utility;
+Keywords=Garmin;Connect;MCP;Claude;ChatGPT;AI;fitness;health;training;sleep;workouts;
+StartupNotify=true
+StartupWMClass=io.github.lkeld.GarminConnectMCP
+SingleMainWindow=true

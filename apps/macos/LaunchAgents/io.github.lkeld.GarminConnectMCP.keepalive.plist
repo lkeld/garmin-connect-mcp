@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Registered by the app with SMAppService. Runs at login and hourly: keeps the Garmin sign-in fresh
+	     and installs app updates silently. Each run takes a second or two and exits. -->
+	<key>Label</key>
+	<string>io.github.lkeld.GarminConnectMCP.keepalive</string>
+	<key>BundleProgram</key>
+	<string>Contents/MacOS/garmin-connect-mcp</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>garmin-connect-mcp</string>
+		<string>keepalive</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StartInterval</key>
+	<integer>3600</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+	<key>Nice</key>
+	<integer>10</integer>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>io.github.lkeld.GarminConnectMCP</string>
+	</array>
+	<key>StandardOutPath</key>
+	<string>/dev/null</string>
+	<key>StandardErrorPath</key>
+	<string>/dev/null</string>
+</dict>
+</plist>

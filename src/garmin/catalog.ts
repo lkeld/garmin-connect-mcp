@@ -4,155 +4,33 @@
  * This is data for our HTTP runtime, not a client and not a live-verification
  * claim. Source: python-garminconnect commit
  * 82bc11073b597d20f8b080b7aeaac8d4cef4fc3e (2026-10-31), plus its endpoint
- * and GraphQL documentation.
- *
- * Paths are relative to the region's connectapi origin unless absolute. The
- * runtime substitutes and percent-encodes every `{pathParam}` (including
- * `{displayName}`), supplies today in the user's Garmin timezone for a
- * `defaulted("date", "today")` value, copies `{startDate}` when that
- * sentinel is used, repeats array query parameters, and serializes booleans in lowercase. `{domain}` is `garmin.com` for `global`
- * and `garmin.cn` for `china`. A few composite Python methods need additional
- * orchestration described in `notes`.
+ * and GraphQL documentation. Later additions (social, segments, challenges,
+ * nutrition logging, ...) live in catalog-extended.ts; shared types and helper
+ * constructors live in catalog-core.ts. See catalog-core.ts for how paths,
+ * placeholders and query defaults are resolved. A few composite Python methods
+ * need additional orchestration described in `notes`.
  */
 
-export type Region = "global" | "china";
-export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
-export type BodyType = "json" | "text" | "form" | "multipart" | "download";
-export type QueryType =
-  | "string"
-  | "number"
-  | "integer"
-  | "boolean"
-  | "date"
-  | "datetime"
-  | "string[]"
-  | "integer[]"
-  | "unknown";
-export type QueryDefault =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly (string | number)[];
-export type VerificationStatus = "yes" | "yes-empty" | "no" | "not-documented";
+import { d, e, o, r, type EndpointDefinition } from "./catalog-core.js";
+import { EXTENDED_ENDPOINTS } from "./catalog-extended.js";
 
-export const CATEGORIES = [
-  "profile",
-  "activities",
-  "health",
-  "metrics",
-  "body",
-  "achievements",
-  "gear",
-  "devices",
-  "workouts",
-  "training",
-  "calendar",
-  "courses",
-  "reports",
-  "womens-health",
-  "golf",
-  "nutrition",
-  "graphql",
-] as const;
+export {
+  CATEGORIES,
+  DATA_DELETING_OPERATIONS,
+  type BodyType,
+  type Category,
+  type Effect,
+  type EndpointDefinition,
+  type HttpMethod,
+  type QueryDefault,
+  type QueryParameterDefinition,
+  type QueryType,
+  type Region,
+  type VerificationStatus,
+} from "./catalog-core.js";
 
-export type Category = (typeof CATEGORIES)[number];
-
-export interface QueryParameterDefinition {
-  type: QueryType;
-  required: boolean;
-  /** `null` means omitted when the Python argument is None. */
-  default?: QueryDefault;
-  description?: string;
-}
-
-export interface EndpointDefinition {
-  /** Python method name, or `<method>.<variant>` for a distinct request variant. */
-  id: string;
-  title: string;
-  category: Category;
-  description: string;
-  method: HttpMethod;
-  path: string;
-  params: Readonly<Record<string, QueryParameterDefinition>>;
-  pathParams: readonly string[];
-  body: BodyType | null;
-  bodyDescription?: string;
-  write: boolean;
-  destructive: boolean;
-  download: boolean;
-  notes: string;
-  /** Status in reference docs; `not-documented` is not a negative live result. */
-  verified: VerificationStatus;
-}
-
-type EndpointInput = Omit<
-  EndpointDefinition,
-  | "category"
-  | "params"
-  | "pathParams"
-  | "body"
-  | "write"
-  | "destructive"
-  | "download"
-  | "notes"
-  | "verified"
-> &
-  Partial<
-    Pick<
-      EndpointDefinition,
-      | "params"
-      | "pathParams"
-      | "body"
-      | "write"
-      | "destructive"
-      | "download"
-      | "notes"
-      | "verified"
-    >
-  >;
-
-/** Required query parameter. */
-const r = (type: QueryType, description?: string): QueryParameterDefinition => ({
-  type,
-  required: true,
-  ...(description === undefined ? {} : { description }),
-});
-
-/** Optional query parameter, omitted when its value is null. */
-const o = (type: QueryType, description?: string): QueryParameterDefinition => ({
-  type,
-  required: false,
-  default: null,
-  ...(description === undefined ? {} : { description }),
-});
-
-/** Query parameter always sent, with the Python method's default. */
-const d = (
-  type: QueryType,
-  value: QueryDefault,
-  description?: string,
-): QueryParameterDefinition => ({
-  type,
-  required: true,
-  default: value,
-  ...(description === undefined ? {} : { description }),
-});
-
-const e = (category: Category, input: EndpointInput): EndpointDefinition => ({
-  ...input,
-  category,
-  params: input.params ?? {},
-  pathParams: input.pathParams ?? [],
-  body: input.body ?? null,
-  write: input.write ?? false,
-  destructive: input.destructive ?? false,
-  download: input.download ?? false,
-  notes: input.notes ?? "",
-  verified: input.verified ?? "not-documented",
-});
-
-export const ENDPOINTS: readonly EndpointDefinition[] = [
+/** Definitions mapped from python-garminconnect. */
+const BASE_ENDPOINTS: readonly EndpointDefinition[] = [
   // Profile and account (base.py)
   e("profile", {
     id: "get_user_timezone", title: "Get user timezone",
@@ -556,7 +434,7 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     description: "Return race, training, recreation, and other event types.",
     method: "GET", path: "/activity-service/activity/eventTypes", verified: "yes",
   }),
-  e("activities", {
+  e("segments", {
     id: "get_activity_segments", title: "Get activity segments",
     description: "Return segments matched in an activity.",
     method: "GET", path: "/segment-service/segment/list/{activityId}", pathParams: ["activityId"], verified: "yes-empty",
@@ -587,31 +465,34 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     method: "GET", path: "/badge-service/badge/earned",
     notes: "Composite: also calls get_available_badges and filters/merges both responses by badgeId.",
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_adhoc_challenges", title: "List historical ad-hoc challenges",
     description: "Return a page of historical friend challenges.",
     method: "GET", path: "/adhocchallenge-service/adHocChallenge/historical",
     params: { start: r("integer"), limit: r("integer") },
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_badge_challenges", title: "List completed badge challenges",
     description: "Return a page of completed badge challenges.",
     method: "GET", path: "/badgechallenge-service/badgeChallenge/completed",
     params: { start: r("integer"), limit: r("integer") },
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_available_badge_challenges", title: "List available badge challenges",
-    description: "Return a page of badge challenges that can be started.",
+    description: "Return a page of badge challenges that can be joined (see join_badge_challenge).",
     method: "GET", path: "/badgechallenge-service/badgeChallenge/available",
-    params: { start: r("integer"), limit: r("integer") },
+    params: {
+      start: r("integer"), limit: r("integer"),
+      challengeCategory: o("string[]", "Optional category filter, repeated per value (web app)."),
+    },
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_non_completed_badge_challenges", title: "List unfinished badge challenges",
     description: "Return a page of started but unfinished badge challenges.",
     method: "GET", path: "/badgechallenge-service/badgeChallenge/non-completed",
     params: { start: r("integer"), limit: r("integer") },
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_inprogress_virtual_challenges", title: "List active virtual challenges",
     description: "Return a page of in-progress virtual expeditions.",
     method: "GET", path: "/badgechallenge-service/virtualChallenge/inProgress",
@@ -643,6 +524,7 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     id: "get_personal_records_for_activity", title: "Get activity personal records",
     description: "Return personal records set by one activity.",
     method: "GET", path: "/personalrecord-service/personalrecord/prByActivityId/{activityId}",
+    params: { includeAllTypes: o("boolean", "Web app flag that also returns record types the activity did not set.") },
     pathParams: ["activityId"], verified: "yes-empty",
   }),
   e("achievements", {
@@ -706,25 +588,29 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     pathParams: ["displayName", "date"], verified: "yes-empty",
     notes: "Requires displayName; date defaults to today.",
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_available_virtual_challenges", title: "List available virtual challenges",
     description: "Return available virtual expedition challenges.",
     method: "GET", path: "/badgechallenge-service/virtualChallenge/available",
-    params: { start: d("integer", 1), limit: d("integer", 100) }, verified: "yes",
+    params: {
+      start: d("integer", 1), limit: d("integer", 100),
+      challengeCategory: o("string[]", "Optional category filter, repeated per value (web app)."),
+    },
+    verified: "yes",
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_completed_virtual_challenges", title: "List completed virtual challenges",
     description: "Return completed virtual expeditions in descending order.",
     method: "GET", path: "/badgechallenge-service/virtualChallenge/completed",
     params: { desc: d("boolean", true), start: d("integer", 1), limit: d("integer", 100) }, verified: "yes-empty",
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_badge_challenge", title: "Get badge challenge",
     description: "Return one badge challenge by UUID.",
     method: "GET", path: "/badgechallenge-service/badgeChallenge/{challengeUuid}",
     pathParams: ["challengeUuid"], verified: "no",
   }),
-  e("achievements", {
+  e("challenges", {
     id: "get_active_adhoc_challenges", title: "List active ad-hoc challenges",
     description: "Return friend challenges that are still running.",
     method: "GET", path: "/adhocchallenge-service/adHocChallenge/nonCompleted", verified: "yes-empty",
@@ -1911,7 +1797,8 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     id: "update_device_settings", title: "Update device settings",
     description: "Write a partial device-settings object such as alarm or tracking options.",
     method: "PUT", path: "/device-service/deviceservice/device-info/settings/{deviceId}",
-    pathParams: ["deviceId"], body: "json", bodyDescription: "Non-empty partial settings object.",
+    pathParams: ["deviceId"], body: "json",
+    bodyDescription: "Non-empty partial settings object using the keys of get_device_settings, e.g. { \"activityTracking\": { \"moveAlertEnabled\": true } }. Alarms are part of this object; there is no separate alarm endpoint.",
     write: true, verified: "no",
   }),
   e("devices", {
@@ -2158,9 +2045,11 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
   }),
   e("calendar", {
     id: "create_calendar_event", title: "Create calendar event",
-    description: "Create a race or goal event from a full event object.",
+    description: "Create a race or goal event, optionally with a time goal and as the primary (A) race.",
     method: "POST", path: "/calendar-service/event", body: "json",
-    bodyDescription: "Full get_calendar_event-shaped object.", write: true, verified: "no",
+    bodyDescription: "Event object, e.g. { \"eventName\": \"City 10K\", \"date\": \"2027-04-12\", \"eventType\": \"running\", \"race\": true, \"location\": \"Amsterdam\", \"eventPrivacy\": { \"label\": \"PRIVATE\" }, \"eventTimeLocal\": { \"startTimeHhMm\": \"07:30\", \"timeZoneId\": \"Europe/Amsterdam\" }, \"completionTarget\": { \"value\": 10, \"unit\": \"kilometer\", \"unitType\": \"distance\" }, \"eventCustomization\": { \"isPrimaryEvent\": true, \"isTrainingEvent\": false, \"customGoal\": { \"value\": 2700, \"unit\": \"second\", \"unitType\": \"time\" } } }. Only eventName, date, eventType and race are required; units are kilometer, mile or meter.",
+    write: true, verified: "no",
+    notes: "Goal and priority body from gccli internal/payload/event.go.",
   }),
   e("calendar", {
     id: "update_calendar_event", title: "Replace calendar event",
@@ -2291,9 +2180,10 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     description: "Start an asynchronous blood-pressure or Health Snapshot report export.",
     method: "POST", path: "/reportexport-service/export/init/{category}/{start}/{end}",
     params: { locale: d("string", "en-US") }, pathParams: ["category", "start", "end"],
-    body: "json", bodyDescription: "Category-specific options object, or {} when options is null.",
+    body: "json",
+    bodyDescription: "Category-specific options, or {}. bloodPressure: { \"contentToSkip\": [], \"reportFormat\": \"PDF\" } (the web app also sends reportSubCategory and requestedDateFormatKey). wellnessactivity (one Health Snapshot; start and end are its date): { \"supplementalId\": \"<snapshotUuid>\" }.",
     write: true, verified: "no",
-    notes: "Returns reportId; poll get_report_status until READY, then call download_report.",
+    notes: "Returns reportId; poll get_report_status until READY, then call download_report. Body examples from the Garmin web app.",
   }),
   e("reports", {
     id: "get_report_status", title: "Get report status",
@@ -2425,6 +2315,8 @@ export const ENDPOINTS: readonly EndpointDefinition[] = [
     notes: "Known dashboard root fields and selection sets are listed in docs/API_COVERAGE.md. Read-only for documented anonymous queries.",
   })
 ];
+
+export const ENDPOINTS: readonly EndpointDefinition[] = [...BASE_ENDPOINTS, ...EXTENDED_ENDPOINTS];
 
 export const ENDPOINT_MAP = Object.freeze(
   Object.fromEntries(ENDPOINTS.map((endpoint) => [endpoint.id, endpoint])),

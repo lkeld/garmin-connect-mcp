@@ -1,22 +1,43 @@
 {
   "name": "garmin-connect-mcp",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Privacy-conscious, multi-user Garmin Connect connector for Claude and other MCP clients",
+  "version": "1.0.3",
+  "description": "Use your Garmin Connect data in Claude, ChatGPT, Cursor and other AI apps. Self-hosted, single-user MCP server with native desktop setup apps.",
+  "license": "MIT",
   "type": "module",
+  "bin": {
+    "garmin-connect-mcp": "dist/src/bin.js"
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22.18"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lkeld/garmin-connect-mcp.git"
+  },
+  "keywords": [
+    "garmin",
+    "garmin-connect",
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "fitness",
+    "health"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "dev": "tsx watch src/server.ts",
-    "start": "node dist/src/server.js",
+    "dev": "tsx src/bin.ts",
+    "start": "node dist/src/bin.js serve",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check": "npm run typecheck && npm test && npm run build",
-    "secrets": "node scripts/generate-secrets.mjs",
-    "smoke": "node dist/scripts/smoke.js"
+    "compile": "node scripts/compile.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -24,16 +45,13 @@
     "express-rate-limit": "^8.7.5",
     "graphql": "^16.15.0",
     "helmet": "^8.3.0",
-    "jose": "^6.2.18",
-    "oidc-provider": "^9.15.1",
-    "pg": "^8.16.3",
+    "jsonc-parser": "^3.3.1",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.5",
     "@types/node": "^24.10.1",
-    "@types/oidc-provider": "^9.13.1",
-    "@types/pg": "^8.15.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.1"

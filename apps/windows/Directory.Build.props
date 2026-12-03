@@ -1,0 +1,27 @@
+<Project>
+  <!-- Shared settings for the Windows desktop app, its core library and tests. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <!-- Symbols inside the assemblies: no loose .pdb files next to the published single-file app. -->
+    <DebugType>embedded</DebugType>
+    <!-- Lets the WPF project build (and publish for win-x64/win-arm64) on macOS and Linux too. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
+    <PackageJsonPath>$(RepoRoot)package.json</PackageJsonPath>
+    <!-- The app version always matches the engine: read it from package.json unless -p:Version=… is given. -->
+    <PackageJsonVersion Condition="Exists('$(PackageJsonPath)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(PackageJsonPath)')), '(?&lt;="version"\s*:\s*")[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(?=")'))</PackageJsonVersion>
+    <Version Condition="'$(Version)' == '' and '$(PackageJsonVersion)' != ''">$(PackageJsonVersion)</Version>
+    <Version Condition="'$(Version)' == ''">0.0.0</Version>
+
+    <Company>Garmin Connect MCP contributors</Company>
+    <Product>Garmin Connect MCP</Product>
+    <Copyright>Copyright © Garmin Connect MCP contributors. MIT License.</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+</Project>
