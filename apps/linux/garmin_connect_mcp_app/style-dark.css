@@ -1,0 +1,7 @@
+/* Dark appearance overrides (loaded on top of style.css while the system uses dark mode). */
+.feature-icon {
+  background-color: alpha(#34D399, 0.16);
+  color: #34D399;
+}
+.code-block { background-color: alpha(currentColor, 0.08); }
+.inline-error { background-color: alpha(@error_color, 0.16); }

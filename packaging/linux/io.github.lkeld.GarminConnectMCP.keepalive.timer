@@ -1,0 +1,13 @@
+[Unit]
+Description=Garmin Connect MCP: keep the Garmin sign-in fresh (at login and every hour)
+Documentation=https://github.com/lkeld/garmin-connect-mcp#readme
+
+[Timer]
+# The app turns this on per user (`systemctl --user enable --now …`) when setup finishes.
+OnStartupSec=2min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

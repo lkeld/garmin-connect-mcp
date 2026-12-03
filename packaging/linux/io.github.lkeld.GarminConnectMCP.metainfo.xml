@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata. packaging/linux/build.sh fills in @VERSION@ and @DATE@. -->
+<component type="desktop-application">
+  <id>io.github.lkeld.GarminConnectMCP</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Garmin Connect MCP</name>
+  <summary>Use your Garmin data in Claude and other AI apps</summary>
+  <developer id="io.github.lkeld">
+    <name>Garmin Connect MCP contributors</name>
+  </developer>
+  <description>
+    <p>
+      Ask Claude and other AI apps about your sleep, training and health, and let them build
+      workouts and log data for you. Garmin Connect MCP connects your Garmin Connect account to
+      the AI apps on this computer.
+    </p>
+    <ul>
+      <li>Answers from your real data: sleep, HRV, training load, activities and more</li>
+      <li>Plans that land on your watch: create and schedule workouts in Garmin Connect</li>
+      <li>Private by design: runs on this computer, and your password goes only to Garmin</li>
+      <li>One-click setup for Claude Desktop, ChatGPT, Claude Code, VS Code, Cursor, Zed and more</li>
+      <li>You choose what your AI can do: view only, view and make changes, or full access</li>
+    </ul>
+    <p>This is an unofficial app and is not affiliated with Garmin.</p>
+  </description>
+  <launchable type="desktop-id">io.github.lkeld.GarminConnectMCP.desktop</launchable>
+  <url type="homepage">https://github.com/lkeld/garmin-connect-mcp</url>
+  <url type="bugtracker">https://github.com/lkeld/garmin-connect-mcp/issues</url>
+  <url type="help">https://github.com/lkeld/garmin-connect-mcp#readme</url>
+  <url type="vcs-browser">https://github.com/lkeld/garmin-connect-mcp</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>Garmin</keyword>
+    <keyword>MCP</keyword>
+    <keyword>Claude</keyword>
+    <keyword>AI</keyword>
+    <keyword>fitness</keyword>
+    <keyword>training</keyword>
+  </keywords>
+  <provides>
+    <binary>garmin-connect-mcp</binary>
+    <binary>garmin-connect-mcp-app</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <branding>
+    <color type="primary" scheme_preference="light">#34D399</color>
+    <color type="primary" scheme_preference="dark">#0B6E63</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@">
+      <url type="details">https://github.com/lkeld/garmin-connect-mcp/releases/tag/v@VERSION@</url>
+    </release>
+  </releases>
+</component>

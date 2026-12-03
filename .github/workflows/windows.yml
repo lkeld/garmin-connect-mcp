@@ -1,0 +1,348 @@
+name: Windows app
+
+# Builds the Windows app and its per-user installers, then tests them end to end on a real Windows
+# machine: silent install, engine and DPAPI checks, screenshots of every screen, Garmin sign-in through
+# WebView2 against scripts/fake-garmin.mjs, an in-place update, background updates and a silent uninstall.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/windows/**
+      - packaging/windows/**
+      - src/**
+      - scripts/**
+      - assets/icons/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/windows.yml
+  pull_request:
+    paths:
+      - apps/windows/**
+      - packaging/windows/**
+      - src/**
+      - scripts/**
+      - assets/icons/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/windows.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      FAKE_GARMIN: http://127.0.0.1:4567
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile the engine (windows-x64, windows-arm64)
+        run: node scripts/compile.mjs --targets windows-x64,windows-arm64
+
+      - name: Start the fake Garmin server and a local update feed
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\feed" | Out-Null
+          # Started through cmd without -Redirect* so the servers do not inherit this step's output pipes
+          # (the runner would otherwise wait for them, or end them, when the step finishes).
+          Start-Process cmd -ArgumentList '/c', "node scripts\fake-garmin.mjs --port 4567 > `"$env:RUNNER_TEMP\fake-garmin.log`" 2>&1" -WindowStyle Hidden
+          # Serves $RUNNER_TEMP\feed (latest.json manifests and a fake installer) on port 4568.
+          @'
+          const http = require('http'), fs = require('fs'), path = require('path');
+          const root = process.argv[2];
+          http.createServer((request, response) => {
+            const file = path.join(root, decodeURIComponent(new URL(request.url, 'http://feed').pathname));
+            fs.readFile(file, (error, body) => {
+              if (error) { response.statusCode = 404; return response.end(); }
+              response.setHeader('content-type', file.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+              response.end(body);
+            });
+          }).listen(4568, '127.0.0.1');
+          '@ | Set-Content "$env:RUNNER_TEMP\feed-server.js"
+          Start-Process cmd -ArgumentList '/c', "node `"$env:RUNNER_TEMP\feed-server.js`" `"$env:RUNNER_TEMP\feed`" > `"$env:RUNNER_TEMP\feed.log`" 2>&1" -WindowStyle Hidden
+          foreach ($port in 4567, 4568) {
+            $ready = $false
+            for ($i = 0; $i -lt 120 -and -not $ready; $i++) {
+              try { $client = [Net.Sockets.TcpClient]::new('127.0.0.1', $port); $client.Dispose(); $ready = $true } catch { Start-Sleep -Milliseconds 250 }
+            }
+            if (-not $ready) { throw "Nothing is listening on port $port" }
+          }
+
+      - name: Unit tests (including the real engine against fake Garmin)
+        env:
+          GARMIN_MCP_TEST_ENGINE: ${{ github.workspace }}\build\bin\windows-x64\garmin-connect-mcp.exe
+          GARMIN_MCP_TEST_ORIGIN: http://127.0.0.1:4567
+        run: dotnet test apps/windows/GarminConnectMCP.sln -c Release --logger "trx;LogFileName=windows-tests.trx" --results-directory "$env:RUNNER_TEMP\test-results"
+
+      - name: Make sure NSIS is available
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) {
+            choco install nsis -y --no-progress
+          }
+
+      - name: Fetch and verify the WebView2 bootstrapper
+        run: |
+          New-Item -ItemType Directory -Force build\windows\cache | Out-Null
+          $file = 'build\windows\cache\MicrosoftEdgeWebview2Setup.exe'
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $file
+          $signature = Get-AuthenticodeSignature $file
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "Unexpected signature: $($signature.Status) $($signature.SignerCertificate.Subject)" }
+          Write-Host "WebView2 bootstrapper signed by $($signature.SignerCertificate.Subject)"
+
+      - name: Build the installers
+        shell: bash
+        run: |
+          SKIP_ENGINE_BUILD=1 packaging/windows/build.sh x64
+          SKIP_ENGINE_BUILD=1 packaging/windows/build.sh arm64
+
+      - name: Install silently
+        run: |
+          $version = node -p "require('./package.json').version"
+          $setup = "dist\Garmin-Connect-MCP-$version-windows-x64-setup.exe"
+          $process = Start-Process $setup -ArgumentList '/S' -PassThru
+          $null = $process.Handle
+          $process.WaitForExit()
+          if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode)" }
+          $dir = "$env:LOCALAPPDATA\Programs\GarminConnectMCP"
+          foreach ($file in 'Garmin Connect MCP.exe', 'garmin-connect-mcp.exe', 'WebView2Loader.dll', 'install.json', 'Uninstall.exe') {
+            if (-not (Test-Path "$dir\$file")) { throw "Missing $dir\$file" }
+          }
+          $kind = (Get-Content "$dir\install.json" -Raw | ConvertFrom-Json).kind
+          if ($kind -ne 'windows-setup') { throw "install.json kind is $kind" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Garmin Connect MCP.lnk")) { throw 'Start menu shortcut missing' }
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GarminConnectMCP'
+          if ($entry.DisplayVersion -ne $version) { throw "Uninstall entry version $($entry.DisplayVersion)" }
+          if ($entry.QuietUninstallString -notmatch '/S') { throw 'QuietUninstallString missing' }
+          $webView2 = @(
+            (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv,
+            (Get-ItemProperty 'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv
+          ) | Where-Object { $_ -and $_ -ne '0.0.0.0' } | Select-Object -First 1
+          if (-not $webView2) { throw 'WebView2 runtime is not installed after setup' }
+          $task = "Garmin Connect MCP keep-alive ($env:USERNAME)"
+          schtasks /Query /TN $task /V /FO LIST | Select-String 'Task To Run|Schedule Type|Logon Mode'
+          if ($LASTEXITCODE -ne 0) { throw "Keep-alive task '$task' was not created" }
+          Write-Host "Installed $version to $dir (WebView2 $webView2)"
+          "INSTALL_DIR=$dir" >> $env:GITHUB_ENV
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Engine checks (--version, app status, update feed)
+        env:
+          GARMIN_MCP_HOME: ${{ runner.temp }}\gcm-engine
+          GARMIN_MCP_SECRET_STORE: file
+          GARMIN_MCP_UPDATE_URL: http://127.0.0.1:4568/same/latest.json
+        run: |
+          $engine = "$env:INSTALL_DIR\garmin-connect-mcp.exe"
+          $reported = (& $engine --version).Trim()
+          if ($reported -ne $env:APP_VERSION) { throw "engine --version says $reported, expected $env:APP_VERSION" }
+          $status = '' | & $engine app status | ConvertFrom-Json
+          if (-not $status.ok) { throw "app status failed: $($status.error.message)" }
+          if ($status.result.version -ne $env:APP_VERSION) { throw "app status version $($status.result.version)" }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\feed\same" | Out-Null
+          @{ version = $env:APP_VERSION; releasedAt = (Get-Date).ToString('o'); notes = ''; assets = @{} } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\feed\same\latest.json"
+          $check = '{"force":true}' | & $engine app check-update | ConvertFrom-Json
+          if (-not $check.ok -or $check.result.installKind -ne 'windows-setup' -or $check.result.available) { throw "check-update: $($check | ConvertTo-Json -Depth 5)" }
+          Write-Host "engine $reported OK, install kind $($check.result.installKind)"
+
+      - name: Screenshots of every screen (light and dark)
+        run: |
+          $out = "$env:RUNNER_TEMP\screenshots"
+          $process = Start-Process "$env:INSTALL_DIR\Garmin Connect MCP.exe" -ArgumentList '--screenshot', "`"$out`"" -PassThru
+          $null = $process.Handle
+          if (-not $process.WaitForExit(240000)) { $process.Kill(); throw 'Screenshot mode did not finish' }
+          if ($process.ExitCode -ne 0) { throw "Screenshot mode exited with $($process.ExitCode)" }
+          $pngs = Get-ChildItem "$out\*.png"
+          Write-Host "$($pngs.Count) screenshots"; $pngs | ForEach-Object { Write-Host "  $($_.Name) $($_.Length) bytes" }
+          if ($pngs.Count -lt 30) { throw "Expected every screen in light and dark, got $($pngs.Count)" }
+
+      - name: Sign in through Garmin's page (WebView2) against fake Garmin
+        env:
+          GARMIN_MCP_HOME: ${{ runner.temp }}\gcm-signin
+          GARMIN_MCP_SECRET_STORE: file
+          GARMIN_MCP_TEST_MODE: '1'
+          GARMIN_MCP_TEST_ORIGIN: http://127.0.0.1:4567
+          GARMIN_MCP_UI_AUTOTEST: signin
+          GARMIN_MCP_UPDATE_URL: http://127.0.0.1:4568/same/latest.json
+        run: |
+          $process = Start-Process "$env:INSTALL_DIR\Garmin Connect MCP.exe" -PassThru
+          $null = $process.Handle
+          if (-not $process.WaitForExit(240000)) { $process.Kill(); throw 'The sign-in autotest did not finish' }
+          if ($process.ExitCode -ne 0) { throw "The sign-in autotest exited with $($process.ExitCode)" }
+          $status = '' | & "$env:INSTALL_DIR\garmin-connect-mcp.exe" app status | ConvertFrom-Json
+          $account = $status.result.account
+          if (-not $account.connected -or $account.account.fullName -ne 'Test Runner') { throw "Not signed in: $($status | ConvertTo-Json -Depth 6)" }
+          Write-Host "Signed in as $($account.account.fullName) through WebView2"
+
+      - name: DPAPI protects the sign-in key by default
+        env:
+          GARMIN_MCP_HOME: ${{ runner.temp }}\gcm-dpapi
+          GARMIN_MCP_TEST_MODE: '1'
+          GARMIN_MCP_TEST_ORIGIN: http://127.0.0.1:4567
+        run: |
+          $engine = "$env:INSTALL_DIR\garmin-connect-mcp.exe"
+          $login = '{"email":"runner@example.com","password":"x","region":"global"}' | & $engine app login-password | ConvertFrom-Json
+          if (-not $login.ok -or $login.result.status -ne 'success') { throw "login-password: $($login | ConvertTo-Json -Depth 6)" }
+          $status = '' | & $engine app status | ConvertFrom-Json
+          if ($status.result.account.secretStore -ne 'dpapi') { throw "secretStore is $($status.result.account.secretStore)" }
+          if (-not (Test-Path "$env:GARMIN_MCP_HOME\token-key.dpapi")) { throw 'DPAPI-protected key file missing' }
+          Write-Host 'secretStore: dpapi'
+
+      - name: Keep-alive runs without a window and refreshes the sign-in
+        env:
+          GARMIN_MCP_HOME: ${{ runner.temp }}\gcm-signin
+          GARMIN_MCP_SECRET_STORE: file
+          GARMIN_MCP_TEST_MODE: '1'
+          GARMIN_MCP_TEST_ORIGIN: http://127.0.0.1:4567
+          GARMIN_MCP_AUTO_UPDATE: '0'
+        run: |
+          $process = Start-Process "$env:INSTALL_DIR\Garmin Connect MCP.exe" -ArgumentList '--keepalive' -PassThru
+          $null = $process.Handle
+          if (-not $process.WaitForExit(240000)) { $process.Kill(); throw 'keepalive hung' }
+          if ($process.ExitCode -ne 0) { throw "keepalive exited with $($process.ExitCode)" }
+          $log = Get-Content "$env:LOCALAPPDATA\Garmin Connect MCP\logs\background.log" -Raw
+          if ($log -notmatch 'keepalive \(0\)') { throw "No keepalive result in the log: $log" }
+          Get-Content "$env:LOCALAPPDATA\Garmin Connect MCP\logs\background.log" -Tail 3
+
+      - name: Background update (up to date, then a release with a bad signature)
+        env:
+          GARMIN_MCP_HOME: ${{ runner.temp }}\gcm-background
+          GARMIN_MCP_SECRET_STORE: file
+        run: |
+          $app = "$env:INSTALL_DIR\Garmin Connect MCP.exe"
+          $env:GARMIN_MCP_UPDATE_URL = 'http://127.0.0.1:4568/same/latest.json'
+          $process = Start-Process $app -ArgumentList '--background-update' -PassThru
+          $null = $process.Handle
+          if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'background update hung' }
+          if ($process.ExitCode -ne 0) { throw "Up-to-date background update exited with $($process.ExitCode)" }
+
+          # A newer release whose installer is not signed with the release key must be refused.
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\feed\bad" | Out-Null
+          $bytes = [byte[]](1..64 | ForEach-Object { 77 })
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\feed\bad\Garmin-Connect-MCP-99.0.0-windows-x64-setup.exe", $bytes)
+          $sha = (Get-FileHash "$env:RUNNER_TEMP\feed\bad\Garmin-Connect-MCP-99.0.0-windows-x64-setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $asset = @{ name = 'Garmin-Connect-MCP-99.0.0-windows-x64-setup.exe'; url = 'http://127.0.0.1:4568/bad/Garmin-Connect-MCP-99.0.0-windows-x64-setup.exe'; size = $bytes.Length; sha256 = $sha; signature = ('A' * 86) + '==' }
+          @{ version = '99.0.0'; releasedAt = (Get-Date).ToString('o'); notes = 'test'; assets = @{ 'windows-x64-setup' = $asset } } | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP\feed\bad\latest.json"
+          $env:GARMIN_MCP_UPDATE_URL = 'http://127.0.0.1:4568/bad/latest.json'
+          $process = Start-Process $app -ArgumentList '--background-update' -PassThru
+          $null = $process.Handle
+          if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'background update hung' }
+          if ($process.ExitCode -ne 1) { throw "An unsigned update was not refused (exit $($process.ExitCode))" }
+          if (Get-Process -Name 'Garmin-Connect-MCP-99*' -ErrorAction SilentlyContinue) { throw 'The unverified installer was started' }
+          Get-Content "$env:LOCALAPPDATA\Garmin Connect MCP\logs\background.log" -Tail 5
+
+      - name: In-place update while the app is open (/S /UPDATE)
+        env:
+          GARMIN_MCP_HOME: ${{ runner.temp }}\gcm-signin
+          GARMIN_MCP_SECRET_STORE: file
+          GARMIN_MCP_TEST_MODE: '1'
+          GARMIN_MCP_TEST_ORIGIN: http://127.0.0.1:4567
+          GARMIN_MCP_UPDATE_URL: http://127.0.0.1:4568/same/latest.json
+        run: |
+          $app = Start-Process "$env:INSTALL_DIR\Garmin Connect MCP.exe" -PassThru
+          $null = $app.Handle
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "The app exited early ($($app.ExitCode))" }
+          $setup = "dist\Garmin-Connect-MCP-$env:APP_VERSION-windows-x64-setup.exe"
+          $process = Start-Process $setup -ArgumentList '/S', '/UPDATE' -PassThru
+          $null = $process.Handle
+          $process.WaitForExit()
+          if ($process.ExitCode -ne 0) { throw "Update setup exited with $($process.ExitCode)" }
+          if (-not $app.WaitForExit(15000)) { throw 'The installer did not close the running app' }
+          $reopened = $null
+          for ($i = 0; $i -lt 60 -and -not $reopened; $i++) {
+            $reopened = Get-Process -Name 'Garmin Connect MCP' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $app.Id } | Select-Object -First 1
+            if (-not $reopened) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $reopened) { throw 'The app was not reopened after the update' }
+          Write-Host "App reopened after the update (pid $($reopened.Id))"
+          Start-Sleep -Seconds 3
+          Stop-Process -Id $reopened.Id -Force
+
+      - name: Connect Claude Desktop (so the uninstaller has something to remove)
+        env:
+          GARMIN_MCP_HOME: ${{ runner.temp }}\gcm-engine
+          GARMIN_MCP_SECRET_STORE: file
+          GARMIN_MCP_NO_CLIENT_CLI: '1'
+        run: |
+          New-Item -ItemType Directory -Force "$env:APPDATA\Claude" | Out-Null
+          $result = '{"id":"claude-desktop"}' | & "$env:INSTALL_DIR\garmin-connect-mcp.exe" app connect-client | ConvertFrom-Json
+          if (-not $result.ok -or -not $result.result.configured) { throw "connect-client: $($result | ConvertTo-Json -Depth 6)" }
+          "CLAUDE_CONFIG=$($result.result.configPath)" >> $env:GITHUB_ENV
+          Get-Content $result.result.configPath
+
+      - name: Collect app logs
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\logs" | Out-Null
+          Copy-Item "$env:LOCALAPPDATA\Garmin Connect MCP\logs\*" "$env:RUNNER_TEMP\logs" -ErrorAction SilentlyContinue
+          Copy-Item "$env:RUNNER_TEMP\fake-garmin.*" "$env:RUNNER_TEMP\logs" -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:RUNNER_TEMP\gcm-*\logs\*" -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName "$env:RUNNER_TEMP\logs\engine-$($_.Directory.Parent.Name)-$($_.Name)" }
+
+      - name: Uninstall silently (leaves no files)
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\GarminConnectMCP"
+          $process = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -PassThru
+          $null = $process.Handle
+          $process.WaitForExit()
+          # The uninstaller continues from a temporary copy; wait for it to finish.
+          for ($i = 0; $i -lt 120 -and (Test-Path $dir); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $dir) { Get-ChildItem $dir -Recurse | Format-Table FullName; throw "$dir still exists" }
+          if (Test-Path "$env:LOCALAPPDATA\Garmin Connect MCP") { throw 'App data folder still exists' }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Garmin Connect MCP.lnk") { throw 'Start menu shortcut still exists' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GarminConnectMCP') { throw 'Uninstall entry still exists' }
+          if ((Get-Content $env:CLAUDE_CONFIG -Raw) -match 'garmin-connect-mcp') { throw 'Garmin is still configured in Claude Desktop' }
+          schtasks /Query /TN "Garmin Connect MCP keep-alive ($env:USERNAME)" 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw 'The keep-alive task still exists' }
+          $global:LASTEXITCODE = 0
+          Write-Host 'Uninstalled cleanly; Garmin was removed from Claude Desktop and the keep-alive task is gone'
+
+      - name: Upload installers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: dist/*-setup.exe
+          if-no-files-found: warn
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
+          if-no-files-found: warn
+
+      - name: Upload logs and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-logs
+          path: |
+            ${{ runner.temp }}/logs
+            ${{ runner.temp }}/test-results
+          if-no-files-found: ignore

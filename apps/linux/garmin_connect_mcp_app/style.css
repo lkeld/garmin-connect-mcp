@@ -1,0 +1,109 @@
+/* Garmin Connect MCP: a few styles on top of libadwaita (light; see style-dark.css and style-hc.css).
+   Named colours (@accent_bg_color, @success_color…) work on libadwaita 1.4 through 1.7+.
+   Brand colours appear only in the welcome illustrations and the account avatar. */
+
+/* Onboarding step indicator: four dots, the current one stretched into a pill. */
+.step-dots { margin: 0 6px; }
+.step-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 999px;
+  background-color: alpha(currentColor, 0.2);
+}
+.step-dot.done { background-color: alpha(@accent_bg_color, 0.55); }
+.step-dot.current { min-width: 22px; background-color: @accent_bg_color; }
+
+/* Wizard pages: the bottom bar holds the page's single primary button (bottom-right). */
+.wizard-bar { padding: 12px 18px 18px 24px; }
+.wizard-primary { min-width: 132px; }
+statuspage.wizard-page > scrolledwindow > viewport > box { margin-top: 8px; margin-bottom: 24px; }
+statuspage.wizard-page > scrolledwindow > viewport > box > clamp > box > image.icon { -gtk-icon-size: 72px; }
+
+/* Welcome: full-colour app icon and brand-tinted feature tiles. */
+statuspage.welcome-page > scrolledwindow > viewport > box > clamp > box > image.icon { -gtk-icon-size: 96px; opacity: 1; }
+.feature-icon {
+  border-radius: 12px;
+  background-color: alpha(#10B981, 0.14);
+  color: #0B6E63;
+}
+
+/* Done: a green check instead of the dimmed status icon. */
+statuspage.success-page > scrolledwindow > viewport > box > clamp > box > image.icon {
+  -gtk-icon-size: 96px;
+  color: @success_color;
+  opacity: 1;
+}
+
+/* The account avatar: initials on the brand gradient (Adw.Avatar draws on an inner `avatar` node). */
+.brand > avatar {
+  background-image: linear-gradient(135deg, #34D399, #0FA578 55%, #0B6E63);
+  color: white;
+}
+
+/* Inline error callout on wizard pages. */
+.inline-error {
+  padding: 10px 10px 10px 14px;
+  border-radius: 12px;
+  background-color: alpha(@error_color, 0.1);
+  color: @error_color;
+}
+.inline-error > label { color: @window_fg_color; }
+.inline-error button { color: @error_color; }
+
+/* "Recommended" tag on the permission rows. */
+.tag {
+  font-size: smaller;
+  font-weight: bold;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: @accent_color;
+  background-color: alpha(@accent_bg_color, 0.14);
+}
+
+/* Link-style secondary actions ("Sign in with email and password instead"). */
+.link-button { color: @accent_color; font-weight: normal; }
+
+/* Account cards. */
+.account-card { padding: 18px; }
+.signed-in-card { padding: 14px 16px; }
+.status-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 999px;
+}
+.status-dot.success { background-color: @success_color; }
+.status-dot.warning { background-color: @warning_color; }
+
+/* AI app rows: neutral tiles when an app has no icon, a green check when connected, coloured status lines. */
+.app-tile {
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.09);
+}
+.app-tile-letter { font-weight: 800; opacity: 0.75; }
+.client-check { color: @success_color; }
+row.tone-success .subtitle { color: @success_color; opacity: 1; }
+row.tone-warning .subtitle { color: @warning_color; opacity: 1; }
+row.tone-error .subtitle { color: @error_color; opacity: 1; }
+
+/* The JSON shown under "Other apps". */
+.code-block {
+  padding: 12px;
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.06);
+}
+
+/* Empty state when no AI app is installed. */
+.empty-card { padding: 22px 18px 18px; }
+
+/* "Try asking" chips. */
+.prompt-chip {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: normal;
+}
+.chip-icon { opacity: 0.6; }
+
+/* libadwaita < 1.6 has no Adw.ButtonRow: a centred label row stands in for it. */
+row.button-row-compat { min-height: 50px; }
+row.button-row-compat label { font-weight: bold; }
+row.button-row-compat label.destructive { color: @destructive_color; }

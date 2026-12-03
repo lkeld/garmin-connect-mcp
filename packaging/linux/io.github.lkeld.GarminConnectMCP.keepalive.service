@@ -1,0 +1,12 @@
+[Unit]
+Description=Garmin Connect MCP: keep the Garmin sign-in fresh
+Documentation=https://github.com/lkeld/garmin-connect-mcp#readme
+ConditionPathExists=/usr/lib/garmin-connect-mcp/garmin-connect-mcp
+
+[Service]
+Type=oneshot
+# Refreshes the Garmin session about once a day; offline or Garmin outages never sign anyone out.
+ExecStart=/usr/lib/garmin-connect-mcp/garmin-connect-mcp keepalive
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=5min

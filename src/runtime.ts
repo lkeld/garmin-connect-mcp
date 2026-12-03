@@ -20,10 +20,13 @@ export function createRuntime(mode: RunnerMode, env: NodeJS.ProcessEnv = process
   return { paths, settings, vault, client, account, runner, mode };
 }
 
-/** True when running as a single-file executable built with `bun build --compile`. */
-export function isCompiledBinary(): boolean {
-  const entry = process.argv[1] ?? '';
-  return entry.startsWith('/$bunfs/') || /^[A-Za-z]:\\~BUN\\/.test(entry) || entry.startsWith('B:\\~BUN\\');
+/**
+ * True when running as a single-file executable built with `bun build --compile`: the entry point lives in
+ * Bun's virtual filesystem (`/$bunfs/root/…` on macOS/Linux, `B:/~BUN/root/…` or `B:\\~BUN\\root\\…` on Windows).
+ */
+export function isCompiledBinary(entry: string = process.argv[1] ?? ''): boolean {
+  const normalized = entry.replace(/\\/g, '/');
+  return normalized.startsWith('/$bunfs/') || /^[A-Za-z]:\/~BUN\//.test(normalized);
 }
 
 /**

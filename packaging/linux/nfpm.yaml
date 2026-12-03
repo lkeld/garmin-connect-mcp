@@ -1,0 +1,138 @@
+# nfpm config for the Linux packages (.deb and .rpm). Run by packaging/linux/build.sh from the
+# staging directory build/linux/<arch>/ (relative `src` paths below point into it), with
+# VERSION (from package.json) and NFPM_ARCH (amd64 | arm64) in the environment.
+# Layout: docs/DESKTOP_APPS.md section 6.
+name: garmin-connect-mcp
+arch: ${NFPM_ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+section: utils
+priority: optional
+maintainer: Garmin Connect MCP contributors <lkeld@users.noreply.github.com>
+vendor: Garmin Connect MCP contributors
+homepage: https://github.com/lkeld/garmin-connect-mcp
+license: MIT
+description: |-
+  Use your Garmin Connect data in Claude and other AI apps
+  Garmin Connect MCP lets Claude, ChatGPT, Cursor, VS Code and other AI apps answer
+  questions about your sleep, training and health, and create workouts that land on
+  your watch. It runs on this computer: sign in on Garmin's own page, choose what your
+  AI may do, and connect your AI apps with one click. Unofficial; not affiliated with Garmin.
+
+overrides:
+  deb:
+    depends:
+      - python3 (>= 3.10)
+      - python3-gi (>= 3.42)
+      - gir1.2-gtk-4.0 (>= 4.12)
+      - gir1.2-adw-1 (>= 1.4)
+      - gir1.2-webkit-6.0 (>= 2.40)
+      # The app's own icons are SVG; GTK only recommends the SVG loader.
+      - librsvg2-common
+      - libc6 (>= 2.17)
+    recommends:
+      # Installs updates from the app (one password prompt).
+      - pkexec | policykit-1
+      # Keeps the Garmin token key in the system keyring (otherwise a private file).
+      - libsecret-tools
+  rpm:
+    depends:
+      - python3 >= 3.10
+      - python3-gobject-base >= 3.42
+      - gtk4 >= 4.12
+      - libadwaita >= 1.4
+      - webkitgtk6.0 >= 2.40
+      - librsvg2
+      - glibc >= 2.17
+    recommends:
+      - polkit
+      - libsecret
+
+contents:
+  # Engine (docs: /usr/lib/garmin-connect-mcp/garmin-connect-mcp) and how it was installed.
+  - dst: /usr/lib/garmin-connect-mcp
+    type: dir
+    file_info:
+      mode: 0755
+  - src: ./engine/garmin-connect-mcp
+    dst: /usr/lib/garmin-connect-mcp/garmin-connect-mcp
+    file_info:
+      mode: 0755
+  - src: ./install-deb.json
+    dst: /usr/lib/garmin-connect-mcp/install.json
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: ./install-rpm.json
+    dst: /usr/lib/garmin-connect-mcp/install.json
+    packager: rpm
+    file_info:
+      mode: 0644
+  - src: /usr/lib/garmin-connect-mcp/garmin-connect-mcp
+    dst: /usr/bin/garmin-connect-mcp
+    type: symlink
+
+  # The GTK app (Python package) and its launcher.
+  - src: ./app
+    dst: /usr/lib/garmin-connect-mcp/app
+    type: tree
+  - src: ./garmin-connect-mcp-app
+    dst: /usr/bin/garmin-connect-mcp-app
+    file_info:
+      mode: 0755
+
+  # Desktop integration.
+  - src: ./io.github.lkeld.GarminConnectMCP.desktop
+    dst: /usr/share/applications/io.github.lkeld.GarminConnectMCP.desktop
+    file_info:
+      mode: 0644
+  - src: ./io.github.lkeld.GarminConnectMCP.metainfo.xml
+    dst: /usr/share/metainfo/io.github.lkeld.GarminConnectMCP.metainfo.xml
+    file_info:
+      mode: 0644
+  # Background agent: `garmin-connect-mcp keepalive` at login and hourly (enabled per user by the app).
+  - src: ./io.github.lkeld.GarminConnectMCP.keepalive.service
+    dst: /usr/lib/systemd/user/io.github.lkeld.GarminConnectMCP.keepalive.service
+    file_info:
+      mode: 0644
+  - src: ./io.github.lkeld.GarminConnectMCP.keepalive.timer
+    dst: /usr/lib/systemd/user/io.github.lkeld.GarminConnectMCP.keepalive.timer
+    file_info:
+      mode: 0644
+  - src: ./icons/48.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.lkeld.GarminConnectMCP.png
+    file_info:
+      mode: 0644
+  - src: ./icons/128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/io.github.lkeld.GarminConnectMCP.png
+    file_info:
+      mode: 0644
+  - src: ./icons/256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.lkeld.GarminConnectMCP.png
+    file_info:
+      mode: 0644
+  - src: ./icons/512.png
+    dst: /usr/share/icons/hicolor/512x512/apps/io.github.lkeld.GarminConnectMCP.png
+    file_info:
+      mode: 0644
+  - src: ./icons/scalable.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.lkeld.GarminConnectMCP.svg
+    file_info:
+      mode: 0644
+
+  # Licence.
+  - src: ./LICENSE
+    dst: /usr/share/doc/garmin-connect-mcp/copyright
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: ./LICENSE
+    dst: /usr/share/licenses/garmin-connect-mcp/LICENSE
+    packager: rpm
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: ./scripts/postinstall.sh
+  preremove: ./scripts/preremove.sh

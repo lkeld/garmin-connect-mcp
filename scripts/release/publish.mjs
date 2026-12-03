@@ -110,7 +110,17 @@ console.log(`Release ${tag}: ${Object.keys(assets).join(', ')}`);
 if (flag('dry-run')) { console.log(`Dry run; files in ${out}`); process.exit(0); }
 
 const notesFile = join(out, 'NOTES.md');
-writeFileSync(notesFile, `${notes}\n\n**Download:** [Mac (Apple silicon and Intel)](https://github.com/${repo}/releases/download/${tag}/Garmin-Connect-MCP-${version}-mac.dmg). Installed apps update automatically.\n`);
+const downloadLabels = {
+  'macos-app': 'Mac (Apple silicon and Intel)',
+  'windows-x64-setup': 'Windows (most PCs)',
+  'windows-arm64-setup': 'Windows on Arm',
+  'linux-x64-deb': 'Ubuntu/Debian (x86-64)',
+  'linux-arm64-deb': 'Ubuntu/Debian (Arm)',
+  'linux-x64-rpm': 'Fedora/openSUSE (x86-64)',
+  'linux-arm64-rpm': 'Fedora/openSUSE (Arm)',
+};
+const downloads = Object.entries(downloadLabels).filter(([key]) => assets[key]).map(([key, label]) => `[${label}](${assets[key].url})`).join(' · ');
+writeFileSync(notesFile, `${notes}\n\n**Download:** ${downloads}. Installed apps update automatically.\n`);
 const target = option('target') ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root }).toString().trim();
 execFileSync('gh', ['release', 'create', tag, ...files, '--repo', repo, '--title', `Garmin Connect MCP ${version}`, '--notes-file', notesFile, '--target', target, ...(flag('draft') ? ['--draft'] : [])], { stdio: 'inherit' });
 console.log(`Published https://github.com/${repo}/releases/tag/${tag}`);

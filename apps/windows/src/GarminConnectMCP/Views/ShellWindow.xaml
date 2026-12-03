@@ -1,0 +1,44 @@
+<Window x:Class="GarminConnectMCP.Views.ShellWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:GarminConnectMCP.Core.ViewModels;assembly=GarminConnectMCP.Core"
+        xmlns:views="clr-namespace:GarminConnectMCP.Views"
+        Title="{Binding WindowTitle}"
+        Width="720" Height="800" MinWidth="560" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource UiFontFamily}"
+        Icon="pack://application:,,,/Assets/app.ico"
+        UseLayoutRounding="True">
+  <Window.Resources>
+    <DataTemplate DataType="{x:Type vm:LoadingViewModel}">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ProgressBar IsIndeterminate="True" Width="200" AutomationProperties.Name="{Binding Text}" />
+        <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{Binding Text}" Margin="0,12,0,0" HorizontalAlignment="Center"
+                   views:LiveRegion.Announce="Polite" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:StartupErrorViewModel}">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="32">
+        <views:Glyph Style="{StaticResource IconTextStyle}" Text="&#xE7BA;" FontSize="40" HorizontalAlignment="Center"
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+        <TextBlock Style="{StaticResource TitleTextStyle}" FontSize="22" Text="{Binding Title}" Margin="0,16,0,8" />
+        <TextBlock Style="{StaticResource LeadTextStyle}" Text="{Binding Message}" views:LiveRegion.Announce="Assertive" />
+        <Button Content="_Try Again" Command="{Binding RetryCommand}" Style="{DynamicResource AccentButtonStyle}"
+                HorizontalAlignment="Center" MinWidth="120" MinHeight="32" Margin="0,20,0,0" IsDefault="True" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:OnboardingViewModel}">
+      <views:OnboardingView />
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:MainViewModel}">
+      <views:MainView />
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid x:Name="Root">
+    <ContentControl Content="{Binding Current}" Focusable="False" IsTabStop="False" />
+  </Grid>
+</Window>

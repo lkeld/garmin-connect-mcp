@@ -158,13 +158,16 @@ All downloads are verified against the Ed25519 public key in `src/update/public-
 - **macOS**: Sparkle 2 with `SUFeedURL` = `…/latest/download/appcast.xml`, `SUPublicEDKey` = the
   same key, automatic checks (daily) and automatic background download; the update installs on
   quit/relaunch. "Check for Updates…" in the app menu and the About section.
-- **Windows and Linux**: on launch (and every 6 h while open) call `check-update`. If `available`,
-  show a banner: "Version {latestVersion} is available" + **Install Update** (+ "What's new" →
-  notes). Install = `download-update` (progress) → then:
-  - Windows: run the downloaded `…-setup.exe /S /UPDATE` and exit the app immediately; the
-    installer closes the engine if running, installs in place and relaunches the app.
-  - Linux: `pkexec apt-get install -y <path.deb>` (Debian/Ubuntu) or `pkexec dnf install -y
-    <path.rpm>` (`zypper --non-interactive install` on openSUSE), then offer **Restart App**.
+- **Windows**: silent. On launch and every 6 h the app calls `check-update`; when available it
+  downloads with `download-update` (checksum + Ed25519 verified) and runs `…-setup.exe /S /UPDATE`
+  when the computer is idle, the app is minimised and idle, or it closes; the only UI is a small
+  notice with an optional **Install now**. The installer renames running engine processes out of the
+  way (`*.old`, cleaned up later) instead of killing them, so a live AI chat keeps working, installs
+  in place and relaunches the app only if it was open.
+- **Linux**: on launch and every 6 h the app calls `check-update` and downloads silently; one click on
+  **Install Update** runs `pkexec apt-get install -y <path.deb>` / `pkexec dnf install -y <path.rpm>`
+  (`zypper --non-interactive install` on openSUSE), which needs the user's password, then offers
+  **Restart App**.
 - **Background updates** (for people who never reopen the app): the engine's `serve` command — the
   helper AI apps run every day — checks every 6 h (first check 2 min after start). When an update is
   available for a `macos-app` or `windows-setup` install, it starts the app invisibly with
@@ -199,7 +202,7 @@ All downloads are verified against the Ed25519 public key in `src/update/public-
 ## 6. Packaging layout
 
 - macOS: `Garmin Connect MCP.app/Contents/{MacOS/Garmin Connect MCP, MacOS/garmin-connect-mcp, Frameworks/Sparkle.framework, Resources/AppIcon.icns, Info.plist}`; bundle id `io.github.lkeld.GarminConnectMCP`; universal (arm64 + x86_64); hardened runtime; engine needs `com.apple.security.cs.allow-jit` and `allow-unsigned-executable-memory` entitlements.
-- Windows: per-user install to `%LOCALAPPDATA%\Programs\Garmin Connect MCP\` containing `Garmin Connect MCP.exe`, `garmin-connect-mcp.exe`, `install.json` (`{"kind":"windows-setup"}`); Start menu shortcut; uninstaller registered under HKCU (removes AI-app entries via the engine before uninstalling: `garmin-connect-mcp app disconnect-client` for each configured client); WebView2 Evergreen bootstrapper when the runtime is missing.
+- Windows: per-user install (no admin) to the space-free `%LOCALAPPDATA%\Programs\GarminConnectMCP\` containing `Garmin Connect MCP.exe`, `garmin-connect-mcp.exe`, `install.json` (`{"kind":"windows-setup"}`); Start menu shortcut; per-user keep-alive scheduled task (re-registered by every install/update); uninstaller registered under HKCU, which runs `garmin-connect-mcp.exe disconnect all`, removes the scheduled task, then the files, shortcuts and registry entries (the engine's settings and encrypted sign-in in `%APPDATA%\Garmin Connect MCP` are kept); WebView2 Evergreen bootstrapper when the runtime is missing.
 - Linux: engine at `/usr/lib/garmin-connect-mcp/garmin-connect-mcp` with `install.json` (`{"kind":"deb"}` or `{"kind":"rpm"}`), symlink `/usr/bin/garmin-connect-mcp`; app at `/usr/lib/garmin-connect-mcp/app/` with launcher `/usr/bin/garmin-connect-mcp-app`; desktop entry `io.github.lkeld.GarminConnectMCP.desktop`; icons in `/usr/share/icons/hicolor/{48x48,128x128,256x256,512x512,scalable}/apps/io.github.lkeld.GarminConnectMCP.*`; AppStream metainfo in `/usr/share/metainfo/`.
 
 ## 7. Testing hooks

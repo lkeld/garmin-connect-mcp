@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { log } from '../log.js';
 import { access, readFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -152,6 +153,19 @@ export class SecretServiceKeyStore implements KeyStore {
   }
 }
 
+/**
+ * Environment for the Windows PowerShell child. The value goes through the environment rather than stdin (this
+ * doesn't widen access: any process running as this user can call DPAPI anyway). PSModulePath is dropped because
+ * one inherited from PowerShell 7 (say, when Claude or the app was started from pwsh) makes Windows PowerShell try
+ * to load PowerShell 7's modules, and ConvertTo-SecureString then fails to load.
+ */
+export function dpapiEnv(value: string, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [name, entry] of Object.entries(base)) if (name.toLowerCase() !== 'psmodulepath') env[name] = entry;
+  env.GARMIN_MCP_DPAPI_IN = value;
+  return env;
+}
+
 function powershellCommand(script: string): string[] {
   return ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
 }
@@ -175,19 +189,25 @@ export class DpapiKeyStore implements KeyStore {
       throw error;
     }
     if (!protectedValue) return null;
-    const script = "$ErrorActionPreference='Stop'; $p=[Console]::In.ReadToEnd().Trim(); $s=ConvertTo-SecureString -String $p; [Console]::Out.Write([System.Net.NetworkCredential]::new('', $s).Password)";
-    const result = await run(this.binary, powershellCommand(script), protectedValue, 30_000);
-    if (result.code !== 0) throw new SecretStoreError(this.kind, 'Windows could not unprotect the Garmin key. Sign in again from Garmin Connect MCP.');
+    const script = "$ErrorActionPreference='Stop'; $p=$env:GARMIN_MCP_DPAPI_IN.Trim(); $s=ConvertTo-SecureString -String $p; [Console]::Out.Write([System.Net.NetworkCredential]::new('', $s).Password)";
+    const result = await run(this.binary, powershellCommand(script), undefined, 30_000, dpapiEnv(protectedValue));
+    if (result.code !== 0) {
+      log('warn', 'dpapi_unprotect_failed', { code: result.code, stderr: result.stderr.slice(0, 600) });
+      throw new SecretStoreError(this.kind, 'Windows could not unprotect the Garmin key. Sign in again from Garmin Connect MCP.');
+    }
     const key = result.stdout.trim();
     return validKey(key) ? key : null;
   }
 
   async write(key: string): Promise<void> {
     if (!validKey(key)) throw new SecretStoreError(this.kind, 'Refusing to store an invalid key');
-    const script = "$ErrorActionPreference='Stop'; $k=[Console]::In.ReadToEnd().Trim(); $s=ConvertTo-SecureString -String $k -AsPlainText -Force; [Console]::Out.Write((ConvertFrom-SecureString -SecureString $s))";
-    const result = await run(this.binary, powershellCommand(script), key, 30_000);
+    const script = "$ErrorActionPreference='Stop'; $k=$env:GARMIN_MCP_DPAPI_IN.Trim(); $s=ConvertTo-SecureString -String $k -AsPlainText -Force; [Console]::Out.Write((ConvertFrom-SecureString -SecureString $s))";
+    const result = await run(this.binary, powershellCommand(script), undefined, 30_000, dpapiEnv(key));
     const protectedValue = result.stdout.trim();
-    if (result.code !== 0 || !/^[0-9a-fA-F]+$/.test(protectedValue)) throw new SecretStoreError(this.kind, 'Windows could not protect the Garmin key');
+    if (result.code !== 0 || !/^[0-9a-fA-F]+$/.test(protectedValue)) {
+      log('warn', 'dpapi_protect_failed', { code: result.code, stderr: result.stderr.slice(0, 600) });
+      throw new SecretStoreError(this.kind, 'Windows could not protect the Garmin key');
+    }
     await writeFileAtomic(this.path, `${protectedValue}\n`);
     if ((await this.read()) !== key) throw new SecretStoreError(this.kind, 'Windows did not return the protected key');
   }

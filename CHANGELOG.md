@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 — 2026-12-03
+
+- **Windows app** (Windows 10 and 11, x64 and Arm): one-click per-user installer (no admin), sign in on Garmin's own page, permissions, connect AI apps, and silent automatic updates that never interrupt a running AI chat. A background task keeps the Garmin sign-in fresh.
+- **Linux app** (GNOME/libadwaita) as `.deb` and `.rpm` for Ubuntu, Debian, Fedora and openSUSE, with a background timer that keeps the Garmin sign-in fresh and one-click updates.
+- Claude now hears once when an update has installed but the AI app still needs a restart, on every platform.
+- Fixed (Windows command-line engine): it was treated as a development build, so `connect` wrote an AI-app setting that couldn't start and `update` didn't work. Re-download it from this release.
+- Fixed (Windows): protecting the sign-in key with Windows Data Protection failed when the engine was started from PowerShell 7.
+
 ## 1.0.2 — 2026-12-03
 
 - **Stays signed in to Garmin**: a small background helper starts quietly when you log in to your Mac and refreshes your Garmin sign-in every day, so Claude can always reach Garmin, including when you use Claude remotely and haven't asked about Garmin for weeks. Going offline or Garmin being down never signs you out. You'll see it as "Garmin Connect MCP" under System Settings → General → Login Items; switch it off there or in the app.

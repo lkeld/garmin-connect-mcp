@@ -1,0 +1,5 @@
+#!/bin/sh
+# Garmin Connect MCP desktop app (GTK 4 + libadwaita), installed at /usr/lib/garmin-connect-mcp/app.
+# `-I` keeps the system Python's GTK bindings and ignores PYTHON* variables and user site-packages,
+# so a pip-installed library in the user's home can't break the app.
+exec /usr/bin/python3 -I -c 'import sys; sys.path.insert(0, "/usr/lib/garmin-connect-mcp/app"); from garmin_connect_mcp_app.main import main; sys.exit(main(sys.argv[1:]))' "$@"

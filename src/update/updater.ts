@@ -98,8 +98,8 @@ export type UpdateCheck = {
 };
 
 const HOW_TO_UPDATE: Record<InstallKind, string> = {
-  'macos-app': 'The Garmin Connect MCP app updates itself (menu → Check for Updates…).',
-  'windows-setup': 'Open the Garmin Connect MCP app and choose Install update.',
+  'macos-app': 'The Garmin Connect MCP app installs updates automatically in the background (or choose Check for Updates… in its menu).',
+  'windows-setup': 'The Garmin Connect MCP app installs updates automatically in the background (no action needed).',
   deb: 'Open the Garmin Connect MCP app and choose Install update (or install the new .deb).',
   rpm: 'Open the Garmin Connect MCP app and choose Install update (or install the new .rpm).',
   standalone: 'Run `garmin-connect-mcp update`.',
