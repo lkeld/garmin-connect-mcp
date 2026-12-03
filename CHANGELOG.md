@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — 2026-12-03
+
+- **Stays signed in to Garmin**: a small background helper starts quietly when you log in to your Mac and refreshes your Garmin sign-in every day, so Claude can always reach Garmin, including when you use Claude remotely and haven't asked about Garmin for weeks. Going offline or Garmin being down never signs you out. You'll see it as "Garmin Connect MCP" under System Settings → General → Login Items; switch it off there or in the app.
+- **Updates you can see**: the app shows a "Version … is ready — Install Now" banner when an update is waiting, and Claude tells you once when the update has installed but Claude needs a restart to use it. Copies still on 1.0.0 show an Install Update window as soon as they're opened.
+- **New look**: a new app icon and a branded installer window.
+- Fixed: after signing out and back in from the app, an AI app that was already running could report the sign-in as unreadable until restarted.
+
 ## 1.0.1 — 2026-12-03
 
 - **Silent updates on Mac, even if the app is never reopened**: the background helper your AI app runs checks for updates every few hours and installs new versions invisibly (no window, no prompt). AI apps use the new version the next time they start.

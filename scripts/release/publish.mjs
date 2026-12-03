@@ -18,6 +18,10 @@ const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).ver
 const tag = `v${version}`;
 const [major, minor, patch] = version.split('-')[0].split('.').map(Number);
 const buildNumber = major * 10000 + minor * 100 + patch;
+// 1.0.0 only updates while its window is open, silently on quit. Marking releases critical for builds below
+// 1.0.1 makes those copies show Sparkle's "Install Update" window as soon as they're opened. 1.0.1+ installs
+// update silently in the background, so this doesn't affect them.
+const SILENT_UPDATES_SINCE_BUILD = 10001;
 const privateKey = loadPrivateKey();
 const embeddedKey = readFileSync(join(root, 'src/update/public-key.ts'), 'utf8').match(/RELEASE_PUBLIC_KEY = '([^']+)'/)?.[1];
 if (embeddedKey !== publicKeyBase64(privateKey)) throw new Error('The signing key does not match src/update/public-key.ts; run `node scripts/release/keys.mjs sync`');
@@ -90,6 +94,7 @@ if (assets['macos-app']) {
       <sparkle:version>${buildNumber}</sparkle:version>
       <sparkle:shortVersionString>${version}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:criticalUpdate sparkle:version="${SILENT_UPDATES_SINCE_BUILD}"></sparkle:criticalUpdate>
       <sparkle:releaseNotesLink>https://github.com/${repo}/releases/tag/${tag}</sparkle:releaseNotesLink>
       <description><![CDATA[${html}]]></description>
       <enclosure url="${mac.url}" length="${mac.size}" type="application/octet-stream" sparkle:edSignature="${mac.signature}"/>

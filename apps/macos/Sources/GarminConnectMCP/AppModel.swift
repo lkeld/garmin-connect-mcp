@@ -40,6 +40,9 @@ final class AppModel: ObservableObject {
     @Published var manualConfig: String = ""
     @Published var showSignInSheet = false
     @Published var toast: String?
+    /// A newer version that is ready to install (shown as a banner; Sparkle also installs it on quit).
+    @Published var availableUpdate: String?
+    @Published var backgroundAgentOn = false
     /// An AI app that must be quit before Garmin can be added (Claude Desktop rewrites its config while running).
     @Published var restartBeforeConnect: ClientStatus?
 
@@ -77,6 +80,11 @@ final class AppModel: ObservableObject {
                 showSignInSheet = true
             }
             await loadManualConfig()
+            if !ScreenshotMode.isActive {
+                if phase == .main { BackgroundAgent.ensureRegistered() }
+                backgroundAgentOn = BackgroundAgent.isOn
+                await checkForUpdate()
+            }
         } catch {
             phase = .failed(error.localizedDescription)
         }
@@ -111,6 +119,29 @@ final class AppModel: ObservableObject {
         _ = try? await engine.callJSON("complete-onboarding")
         await refreshStatus()
         phase = .main
+        // From now on Garmin stays signed in and the app stays current without anyone opening it.
+        BackgroundAgent.ensureRegistered()
+        backgroundAgentOn = BackgroundAgent.isOn
+    }
+
+    // MARK: Updates and background agent
+
+    func checkForUpdate() async {
+        struct Check: Decodable { var available: Bool; var latestVersion: String? }
+        if let check: Check = try? await engine.call("check-update"), check.available, let version = check.latestVersion {
+            availableUpdate = version
+        } else {
+            availableUpdate = nil
+        }
+    }
+
+    func setBackgroundAgent(_ on: Bool) {
+        do {
+            try BackgroundAgent.setOn(on)
+        } catch {
+            toast = "Couldn't change the background setting: \(error.localizedDescription)"
+        }
+        backgroundAgentOn = BackgroundAgent.isOn
     }
 
     // MARK: Sign-in

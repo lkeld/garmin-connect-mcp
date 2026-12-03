@@ -16,7 +16,7 @@ Ask about your sleep, HRV, training load and activities, and let your AI build s
 4. Click **Connect** next to your AI apps (Claude Desktop, ChatGPT, Claude Code, Cursor, VS Code, LM Studio, …). The app edits their settings for you and restarts Claude if needed.
 5. Ask your AI something like *"How did I sleep last night?"*
 
-No terminal, Docker, database or configuration files needed. The app keeps itself up to date automatically.
+No terminal, Docker, database or configuration files needed. After setup you never need to open the app again: a tiny background helper starts when you log in, keeps you signed in to Garmin (so Claude can reach it even when you use Claude remotely) and installs updates silently. It appears as "Garmin Connect MCP" in System Settings → General → Login Items.
 
 Windows and Linux installers (`.exe`, `.deb`, `.rpm`) are on the way; until then use the [command-line install](#command-line-and-servers).
 
@@ -48,7 +48,7 @@ Your AI app still asks you before it uses a Garmin tool, unless you tell it not 
 - Everything runs on your computer. There is no Garmin Connect MCP server or account.
 - You sign in on Garmin's own page; your password is never seen or stored by this app.
 - Garmin's sign-in tokens are encrypted (AES-256-GCM); the key lives in the macOS Keychain (Windows: DPAPI; Linux: the system keyring).
-- Garmin data is fetched only when your AI asks for it and is not stored. It is sent to the AI app you use, whose own privacy terms apply.
+- Garmin data is fetched only when your AI asks for it and is not stored. It is sent to the AI app you use, whose own privacy terms apply. The background helper only renews the sign-in (about once a day) and checks for updates; it reads no health data.
 - Updates are signed and verified before installing.
 
 Details: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md)

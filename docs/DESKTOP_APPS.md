@@ -176,6 +176,23 @@ All downloads are verified against the Ed25519 public key in `src/update/public-
   keeps working; AI apps load the new version the next time they start it. Off with
   `GARMIN_MCP_AUTO_UPDATE=0`, or (macOS) the app's "Install updates automatically" switch.
   Linux packages need an administrator password, so Linux keeps the one-click banner.
+- **Background agent (keeps Garmin signed in)**: Garmin's refresh token is single-use and lapses ~30 days
+  after it was issued, and AI apps only refresh it when they use Garmin. So each desktop install runs
+  `garmin-connect-mcp keepalive` at login and hourly: it refreshes the session about once a day (and
+  long before the refresh token could lapse), then runs the background update check above. Transient
+  failures never sign anyone out. macOS: a LaunchAgent bundled at
+  `Contents/Library/LaunchAgents/io.github.lkeld.GarminConnectMCP.keepalive.plist`, registered with
+  `SMAppService.agent` when onboarding finishes and on every app launch (shown in System Settings →
+  Login Items; the main window has a "Keep Garmin connected in the background" switch). Installs that
+  updated in the background never reopen the app, so the engine's `serve` starts the app invisibly with
+  `--register-background-agent` when the agent isn't loaded (once per version, so turning it off sticks).
+  `--unregister-background-agent` removes it. Windows/Linux: a per-user scheduled task / systemd user
+  timer running the same command (no console window).
+- **Visible updates**: the main window shows "Version X is ready" + **Install Now** (Sparkle's UI) when
+  `check-update` reports one; when the app updated while an AI app kept the old engine running, the
+  engine adds a one-time note to its next tool result asking the assistant to tell the user to restart
+  the AI app (`garmin_status` also reports `restartNeeded`). The appcast marks each release
+  `sparkle:criticalUpdate` for builds below 1.0.1, so 1.0.0 copies show Sparkle's install window at once.
 - After any update, the app's first launch runs `repair-clients` so AI app configs point at the new engine.
 - Tell the user AI apps need a restart to pick up a new engine ("Restart Claude to use the new version").
 

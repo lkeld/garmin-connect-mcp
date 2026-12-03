@@ -107,6 +107,11 @@ function filenameFrom(disposition: string | null): string | undefined {
 }
 
 const FRESH_MARGIN_MS = 5 * 60_000;
+/** Keep-alive: refresh when the ~24 h access token has under 3 h left (so remote requests never wait on a refresh)… */
+const KEEPALIVE_ACCESS_MARGIN_MS = 3 * 60 * 60_000;
+/** …and long before the ~30-day, single-use refresh token could lapse. */
+const KEEPALIVE_REFRESH_MARGIN_MS = 20 * 24 * 60 * 60_000;
+const KEEPALIVE_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
 const PROFILE_TTL_MS = 12 * 60 * 60_000;
 const ALLOWED_HEADERS = new Set(['accept', 'content-type', 'range', 'nk', 'di-backend', 'connect-csrf-token', 'x-requested-with', 'sec-fetch-site', 'json-response-body', 'version', 'x-lang', 'image-size']);
 
@@ -155,16 +160,46 @@ export class GarminClient {
     });
   }
 
+  /**
+   * Keep the sign-in alive without anyone using Garmin. Garmin's refresh token is single-use and lapses
+   * about 30 days after it was issued, so the background agent calls this hourly: it refreshes once a day
+   * (keeping the access token valid for remote use) and long before the refresh token could lapse.
+   * Transient failures (offline, Garmin down) never sign anyone out; only Garmin rejecting the token does.
+   */
+  async keepAlive(now = Date.now()): Promise<'not-signed-in' | 'fresh' | 'refreshed'> {
+    const account = await this.vault.load();
+    if (!account) return 'not-signed-in';
+    const accessLeft = account.tokens.expiresAt * 1000 - now;
+    const refreshLeft = account.tokens.refreshExpiresAt ? account.tokens.refreshExpiresAt * 1000 - now : null;
+    const sinceRefresh = now - (Date.parse(account.savedAt) || 0);
+    const due = accessLeft < KEEPALIVE_ACCESS_MARGIN_MS
+      || (refreshLeft !== null ? refreshLeft < KEEPALIVE_REFRESH_MARGIN_MS : sinceRefresh > KEEPALIVE_MAX_AGE_MS);
+    if (!due) return 'fresh';
+    // Treating the current token as rejected forces one refresh, unless another process refreshes first.
+    await this.validAccount(account.tokens.accessToken);
+    return 'refreshed';
+  }
+
   async request(input: GarminRequest): Promise<GarminResponse> {
     let account = await this.validAccount();
     let response = await this.send(account, input);
     if (response.status === 401) {
       // A 401 means Garmin did not process the request, so one retry after refreshing is safe.
+      // (If Garmin rejects the refresh itself, validAccount marks the account as needing sign-in.)
       account = await this.validAccount(account.tokens.accessToken);
       response = await this.send(account, input);
-      if (response.status === 401) await this.vault.markNeedsReauth('Garmin rejected the saved session');
+      if (response.status === 401) {
+        // The token was just renewed, so this is not a sign-in problem: don't tell the user they're signed out.
+        throw new GarminApiError(`Garmin refused this request even with a freshly renewed sign-in${(d => d ? `: ${d}` : '')(safeErrorDetail(response.buffer))}. This feature may not be available for this account or device.`, 401, 'forbidden');
+      }
     }
+    if (response.status < 400) await this.clearStaleReauth();
     return this.validate(response);
+  }
+
+  /** A request just worked, so an old "sign in again" flag (say, from a past outage) is wrong: clear it. */
+  private async clearStaleReauth(): Promise<void> {
+    if ((await this.vault.authState()).needsReauth) await this.vault.clearAuthState();
   }
 
   async getJson<T = unknown>(path: string, query?: Query): Promise<T> {

@@ -8,7 +8,25 @@ import type { OperationInput, OperationRunner, RunnerMode } from '../garmin/oper
 import type { AccountVault } from '../garmin/vault.js';
 import type { AppPaths } from '../platform/paths.js';
 import type { SettingsStore } from '../settings.js';
+import { installedNewerVersion } from '../update/background.js';
+import { VERSION } from '../version.js';
 import { errorResult, textResult } from './format.js';
+
+let restartNoticeShown = false;
+let restartCheckedAt = 0;
+
+/**
+ * Once per server process: when the app updated itself in the background, this process is still the old
+ * version until the AI app restarts it. Ask the assistant to tell the user (they may be using Claude remotely).
+ */
+export function restartNotice(now = Date.now()): string | null {
+  if (restartNoticeShown || now - restartCheckedAt < 10 * 60_000) return null;
+  restartCheckedAt = now;
+  const installed = installedNewerVersion();
+  if (!installed) return null;
+  restartNoticeShown = true;
+  return `Note for the user (mention it once, briefly): Garmin Connect MCP has updated itself to ${installed}, but this session still runs ${VERSION}. To finish the update, quit and reopen Claude (or the AI app) when convenient.`;
+}
 
 export type ToolContext = {
   runner: OperationRunner;
@@ -47,7 +65,10 @@ export function toolRegistrar(server: McpServer, context: ToolContext): ToolRegi
         if (definition.effect !== 'read') await context.runner.assertAllowed(definition.effect);
         const result = await handler(args as never);
         const { maxResponseChars } = await context.settings.load();
-        return textResult(result, maxResponseChars);
+        const output = textResult(result, maxResponseChars);
+        const notice = restartNotice();
+        if (notice) output.content.push({ type: 'text', text: notice });
+        return output;
       } catch (error) {
         return errorResult(error);
       }

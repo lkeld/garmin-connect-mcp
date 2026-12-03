@@ -61,6 +61,7 @@ Server
   serve --http               Run a remote MCP server for other devices (see docs/SELF_HOSTING.md)
        [--port 8765] [--host 127.0.0.1] [--public-url https://garmin.example.com]
   access-code [--reset]      Show or reset the remote access code (serve --http)
+  keepalive                  Refresh the Garmin sign-in and install updates (the background agent runs this)
 
 Options
   --json                     Machine-readable output for status/apps/config
@@ -318,14 +319,40 @@ async function commandServe(runtime: Runtime, args: Args): Promise<number> {
   const server = createGarminMcpServer(runtime, { rawApi: settings.rawApi });
   await server.connect(new StdioServerTransport());
   log('info', 'stdio_server_started', { version: VERSION });
-  // Keeps the desktop app current even if nobody reopens it (silent, signed; see src/update/background.ts).
-  const { scheduleBackgroundUpdates } = await import('./update/background.js');
-  const stopUpdates = scheduleBackgroundUpdates(runtime.paths);
+  // Keeps the sign-in fresh and the desktop app current even if nobody reopens it (see src/update/background.ts).
+  const { scheduleBackgroundTasks } = await import('./update/background.js');
+  const stopUpdates = scheduleBackgroundTasks(runtime.paths);
   const shutdown = (): void => { stopUpdates(); void server.close().finally(() => process.exit(0)); };
   process.stdin.on('end', shutdown);
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
   return -1;
+}
+
+/**
+ * Run hourly by the background agent (macOS LaunchAgent): refresh the Garmin sign-in before it can lapse, and
+ * install app updates silently. Quick, quiet, and never signs anyone out on a transient failure.
+ */
+async function commandKeepalive(runtime: Runtime): Promise<number> {
+  setTimeout(() => process.exit(0), 3 * 60_000).unref();
+  const { maybeStartBackgroundUpdate } = await import('./update/background.js');
+  let session: string;
+  try {
+    session = await runtime.client.keepAlive();
+  } catch (error) {
+    session = error instanceof GarminAuthError ? error.code : error instanceof Error ? error.name : 'failed';
+    log('warn', 'keepalive_refresh_failed', { code: session, message: error instanceof Error ? error.message : String(error) });
+  }
+  let update: string;
+  try {
+    update = await maybeStartBackgroundUpdate(runtime.paths);
+  } catch (error) {
+    update = 'failed';
+    log('warn', 'keepalive_update_failed', { message: error instanceof Error ? error.message : String(error) });
+  }
+  log('info', 'keepalive', { session, update });
+  out(JSON.stringify({ session, update }));
+  return 0;
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
@@ -361,6 +388,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     case 'config': return commandConfig(runtime, args);
     case 'doctor': return commandDoctor(runtime);
     case 'update': return commandUpdate(runtime, args);
+    case 'keepalive': return commandKeepalive(runtime);
     case 'app': return commandApp(runtime, args);
     case 'access-code': {
       const { showAccessCode } = await import('./http/server.js');

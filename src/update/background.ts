@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { log } from '../log.js';
@@ -59,6 +59,27 @@ export function backgroundUpdateLauncher(kind: InstallKind, execPath = process.e
   return null;
 }
 
+/** launchd label of the macOS keep-alive agent (apps/macos/LaunchAgents), registered by the app with SMAppService. */
+export const MAC_AGENT_LABEL = 'io.github.lkeld.GarminConnectMCP.keepalive';
+
+/** Whether the macOS keep-alive agent is loaded in this user's session. */
+export function macAgentLoaded(): boolean {
+  const uid = process.getuid?.();
+  if (uid === undefined) return false;
+  return spawnSync('/bin/launchctl', ['print', `gui/${uid}/${MAC_AGENT_LABEL}`], { stdio: 'ignore', timeout: 5_000 }).status === 0;
+}
+
+/**
+ * A newer version installed on disk than the one running (the app updated in the background while the AI app
+ * kept this engine running). The AI app must restart to use it. macOS only for now.
+ */
+export function installedNewerVersion(kind: InstallKind = detectInstallKind(), execPath = process.execPath): string | null {
+  if (kind !== 'macos-app') return null;
+  const bundle = macAppBundle(execPath);
+  const installed = bundle ? bundleVersion(bundle) : null;
+  return installed && compareVersions(installed, VERSION) > 0 ? installed : null;
+}
+
 type Options = {
   env?: NodeJS.ProcessEnv;
   installKind?: InstallKind;
@@ -102,11 +123,42 @@ export async function maybeStartBackgroundUpdate(paths: AppPaths, options: Optio
   return 'started';
 }
 
-/** Run `maybeStartBackgroundUpdate` shortly after the server starts, then every few hours. Returns a stop function. */
-export function scheduleBackgroundUpdates(paths: AppPaths, env: NodeJS.ProcessEnv = process.env): () => void {
+type AgentOptions = Pick<Options, 'env' | 'installKind' | 'execPath' | 'launch'> & { agentLoaded?: () => boolean };
+export type AgentResult = 'disabled' | 'unsupported' | 'running' | 'already-attempted' | 'started';
+
+/**
+ * Make sure the keep-alive agent is registered (it keeps the Garmin sign-in fresh and installs updates even when
+ * no AI app is open). Installs that updated in the background never reopened the app, so the engine asks the app
+ * to register it invisibly — once per version, so switching it off in System Settings → Login Items sticks.
+ */
+export async function maybeRegisterBackgroundAgent(paths: AppPaths, options: AgentOptions = {}): Promise<AgentResult> {
+  const env = options.env ?? process.env;
+  if (['0', 'false', 'off', 'no'].includes((env.GARMIN_MCP_BACKGROUND_AGENT ?? '').trim().toLowerCase())) return 'disabled';
+  const kind = options.installKind ?? detectInstallKind(env);
+  const bundle = kind === 'macos-app' ? macAppBundle(options.execPath ?? process.execPath) : null;
+  if (!bundle) return 'unsupported';
+  if ((options.agentLoaded ?? macAgentLoaded)()) return 'running';
+  const stateFile = join(paths.dataDir, 'background-agent.json');
+  const state = await readJsonFile<{ version?: string }>(stateFile);
+  if (state?.version === VERSION) return 'already-attempted';
+  await writeJsonFile(stateFile, { version: VERSION, attemptedAt: new Date().toISOString() });
+  (options.launch ?? launchDetached)({ command: '/usr/bin/open', args: ['-n', '-g', '-j', '-a', bundle, '--args', '--register-background-agent'] });
+  log('info', 'background_agent_registration_started', { version: VERSION });
+  return 'started';
+}
+
+/**
+ * For the stdio server (what AI apps run): shortly after start and then every few hours, make sure the keep-alive
+ * agent exists, then check for updates. Returns a stop function.
+ */
+export function scheduleBackgroundTasks(paths: AppPaths, env: NodeJS.ProcessEnv = process.env): () => void {
   const run = (): void => {
-    void maybeStartBackgroundUpdate(paths, { env }).catch((error: unknown) => {
-      log('warn', 'background_update_failed', { message: error instanceof Error ? error.message : String(error) });
+    void (async () => {
+      // A newly registered agent runs at once and checks for updates itself.
+      if (await maybeRegisterBackgroundAgent(paths, { env }) === 'started') return;
+      await maybeStartBackgroundUpdate(paths, { env });
+    })().catch((error: unknown) => {
+      log('warn', 'background_task_failed', { message: error instanceof Error ? error.message : String(error) });
     });
   };
   const delay = Number(env.GARMIN_MCP_AUTO_UPDATE_DELAY_MS);

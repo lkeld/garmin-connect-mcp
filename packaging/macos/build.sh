@@ -45,6 +45,9 @@ cp "$BIN/GarminConnectMCP" "$APP/Contents/MacOS/$APP_NAME"
 mv "$OUT/garmin-connect-mcp" "$APP/Contents/MacOS/garmin-connect-mcp"
 ditto "$BIN/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 cp assets/icons/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Background agent (registered by the app with SMAppService): keeps the Garmin sign-in fresh and the app up to date.
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+cp apps/macos/LaunchAgents/*.plist "$APP/Contents/Library/LaunchAgents/"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" apps/macos/Info.plist > "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 # Strip the build machine's absolute toolchain rpath; the Swift runtime ships with macOS 13+.

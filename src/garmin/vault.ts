@@ -64,13 +64,24 @@ export class AccountVault {
       if (isMissing(error)) return null;
       throw error;
     }
-    const key = await this.key();
+    const decrypt = (key: { key: string }): StoredAccount | null => {
+      try {
+        return storedAccountSchema.parse(new SecretBox(Buffer.from(key.key, 'base64url')).decryptJson(sealed, ACCOUNT_AAD));
+      } catch {
+        return null;
+      }
+    };
+    let key = await this.key();
     if (!key) throw new VaultError('locked', 'The key that protects your Garmin sign-in is missing. Sign in again from Garmin Connect MCP.');
-    try {
-      return storedAccountSchema.parse(new SecretBox(Buffer.from(key.key, 'base64url')).decryptJson(sealed, ACCOUNT_AAD));
-    } catch {
-      throw new VaultError('corrupt', 'Your saved Garmin sign-in could not be decrypted. Sign in again from Garmin Connect MCP.');
+    let account = decrypt(key);
+    if (!account) {
+      // A long-running process may hold the key from before a sign-out and new sign-in in the app: re-read it once.
+      this.keyCache = null;
+      key = await this.key();
+      account = key ? decrypt(key) : null;
     }
+    if (!account) throw new VaultError('corrupt', 'Your saved Garmin sign-in could not be decrypted. Sign in again from Garmin Connect MCP.');
+    return account;
   }
 
   async save(account: StoredAccount): Promise<void> {

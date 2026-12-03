@@ -8,6 +8,24 @@ struct MainView: View {
 
     var body: some View {
         Form {
+            if let version = model.availableUpdate {
+                Section {
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(.tint)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Version \(version) is ready").font(.headline)
+                            Text("Install it now, or it installs by itself the next time this app quits.").font(.callout).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Install Now") { updates.checkForUpdates() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!updates.canCheckForUpdates)
+                    }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+
             Section { accountHeader }
 
             Section {
@@ -75,6 +93,13 @@ struct MainView: View {
             Section("About") {
                 LabeledContent("Version", value: model.status?.version ?? "–")
                 Toggle("Install updates automatically", isOn: Binding(get: { updates.automaticallyUpdates }, set: { updates.automaticallyUpdates = $0 }))
+                Toggle(isOn: Binding(get: { model.backgroundAgentOn }, set: { model.setBackgroundAgent($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Keep Garmin connected in the background")
+                        Text("Starts quietly when you log in, keeps your Garmin sign-in fresh and installs updates, so your AI apps can always reach Garmin, even when you use them remotely.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
                 HStack {
                     Button("Check for Updates…") { updates.checkForUpdates() }.disabled(!updates.canCheckForUpdates)
                     Spacer()
