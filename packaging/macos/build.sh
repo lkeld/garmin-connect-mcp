@@ -81,13 +81,8 @@ if [[ -n "$NOTARY_PROFILE" && "$SIGN_ID" != "-" && -z "${SKIP_NOTARIZE:-}" ]]; t
 fi
 
 echo "==> Creating the disk image"
-STAGE="$OUT/dmg"
-rm -rf "$STAGE" "$DMG"
-mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/$APP_NAME.app"
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG" >/dev/null
-rm -rf "$STAGE"
+# Branded installer window (background, icon layout, volume icon): packaging/macos/dmg.
+"$ROOT/packaging/macos/make-dmg.sh" "$APP" "$DMG"
 if [[ "$SIGN_ID" != "-" ]]; then codesign --force --timestamp --sign "$SIGN_ID" "$DMG"; fi
 
 if [[ -n "$NOTARY_PROFILE" && "$SIGN_ID" != "-" && -z "${SKIP_NOTARIZE:-}" ]]; then

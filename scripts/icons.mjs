@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 // Regenerate platform icons from assets/icons/*.svg (needs rsvg-convert, iconutil on macOS, and ImageMagick).
+// Renditions of 24 px and below use the simplified *-small.svg art (no spark) so the heart stays crisp.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('../assets/icons/', import.meta.url));
-const render = (svg, size, out) => execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), join(dir, svg), '-o', out]);
+const source = (svg, size) => {
+  const small = svg.replace(/\.svg$/, '-small.svg');
+  return size <= 24 && existsSync(join(dir, small)) ? small : svg;
+};
+const render = (svg, size, out) =>
+  execFileSync('rsvg-convert', ['-w', String(size), '-h', String(size), join(dir, source(svg, size)), '-o', out]);
 
 // macOS .icns
 const iconset = join(dir, 'AppIcon.iconset');

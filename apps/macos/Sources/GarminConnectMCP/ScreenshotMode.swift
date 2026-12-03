@@ -56,6 +56,8 @@ enum ScreenshotMode {
             ("12-main-needs-sign-in", sampleModel(phase: .main, needsReauth: true), .aqua),
             ("13-welcome-dark", sampleModel(phase: .onboarding(.welcome), connected: false), .darkAqua),
             ("14-connect-apps-dark", sampleModel(phase: .onboarding(.connectApps)) { $0.restartPending = ["claude-desktop"] }, .darkAqua),
+            ("15-main-update-ready", sampleModel(phase: .main) { $0.availableUpdate = "1.0.3"; $0.backgroundAgentOn = true }, .aqua),
+            ("16-main-restart-claude", sampleModel(phase: .main) { $0.restartToFinishUpdate = true; $0.backgroundAgentOn = true }, .darkAqua),
         ]
     }
 
