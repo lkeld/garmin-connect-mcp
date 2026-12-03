@@ -16,9 +16,7 @@ describe('SecretBox', () => {
     parts[3] = `${parts[3]?.slice(0, -2)}AA`;
     expect(() => box.decryptJson(parts.join('.'), 'account:1')).toThrow();
   });
-  it('produces stable account hashes but different encryption nonces', () => {
-    expect(box.subjectHash('profile:123')).toBe(box.subjectHash('profile:123'));
-    expect(box.subjectHash('profile:123')).not.toBe(box.subjectHash('profile:124'));
+  it('uses a fresh nonce for every encryption', () => {
     expect(box.encryptJson({ a: 1 }, 'x')).not.toBe(box.encryptJson({ a: 1 }, 'x'));
   });
   it('compares token hashes safely', () => {

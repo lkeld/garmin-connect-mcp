@@ -1,38 +1,21 @@
-# Security policy
+# Security
 
-## Reporting
+## Reporting a vulnerability
 
-Do not open a public issue containing Garmin credentials, tokens, health data, private API responses, or a reproducible account takeover. Use the repository owner's private security-reporting channel. Redact all account identifiers and authentication material.
+Please report security problems privately through GitHub's "Report a vulnerability" (Security → Advisories) on this repository. Never include real Garmin credentials, tokens or health data in reports or issues.
 
-## Security model
+## Design
 
-- Connector OAuth uses `oidc-provider`, mandatory S256 PKCE, DCR, short-lived JWT access tokens and rotating refresh tokens.
-- Garmin access/refresh tokens are encrypted with AES-256-GCM and bound with per-account authenticated data.
-- Garmin passwords exist only in the sign-in request/worker memory and are never intentionally logged or persisted.
-- Pending MFA state is encrypted, bound to the interaction and CSRF token, and expires after ten minutes.
-- Connector bearer tokens and Garmin bearer tokens are separate. Claude never receives Garmin tokens.
-- Every MCP request verifies issuer, audience, signature, expiry and continued existence of the account mapping.
-- Disconnect deletes the account's encrypted token row. Old connector tokens then fail account validation.
-- API URLs are restricted to the expected Garmin API/ECG hosts for the selected region. Arbitrary SSRF targets, path traversal and credential-bearing URLs are rejected.
-- Database and application ports are private by default. Cloudflare Tunnel is the only intended public ingress.
+- **Local first.** The desktop apps and CLI run the MCP server as a local process started by your AI app (stdio). Nothing listens on the network unless you explicitly run `serve --http`.
+- **Sign-in.** The desktop apps host Garmin's own sign-in page and receive only a one-time service ticket through Garmin's native-app bridge; passwords never pass through our code. Tokens are exchanged directly with Garmin.
+- **Token storage.** Garmin tokens are sealed with AES-256-GCM in a 0600 file; the 256-bit key is stored in the OS credential store (macOS Keychain, Windows DPAPI, Secret Service) and never passed on a command line. Refreshes are serialized across processes with a lock, and a rejected session is flagged for sign-in rather than deleted.
+- **Network.** Requests go only to Garmin's API hosts for the chosen region; paths are validated (no traversal or arbitrary hosts), responses are size-limited, and redirects never forward the token to non-Garmin hosts.
+- **Permissions.** Every operation is classified read / write / delete. The user's permission level (view only, view and make changes, full access) is enforced on every call, and writes whose content removes data (or that change many records at once) require full access. MCP tool annotations tell AI apps which tools change or delete data so they can ask the user.
+- **Prompt injection.** The server instructions tell the AI that text inside Garmin data is data, not instructions. Keep the permission level as low as you need.
+- **Updates.** Releases are signed with an Ed25519 key (Sparkle on macOS; the engine verifies signatures and SHA-256 on Windows and Linux) and the macOS app is Developer ID signed and notarized.
+- **AI app settings.** The app edits AI-app config files in place (keeping your comments and other servers), backs up every file before changing it, and never overwrites another tool's entry.
+- **Remote server (optional).** Single-user OAuth 2.1 (dynamic registration limited to known AI-app callbacks, mandatory PKCE, rotating refresh tokens, revocation). New AI apps must be approved with the owner's access code, which is stored only as a scrypt hash.
 
-## Operational requirements
+## Limits
 
-Production operators must:
-
-1. Use HTTPS and keep `BASE_URL` exact, including the `/mcp` resource URL.
-2. Protect `.env`, database backups and the encryption/signing keys. Rotate application secrets only with a migration plan.
-3. Keep Node, Python, `curl_cffi`, `oidc-provider`, the MCP SDK, container images and the host patched.
-4. Restrict shell/database access and review Cloudflare logs/settings for accidental query or response logging.
-5. Leave raw API passthrough disabled unless its additional policy risk is understood.
-6. Keep writes disabled for users/deployments that only need analysis.
-7. Monitor authentication failures and Garmin 429s without recording credentials or health payloads.
-8. Test token deletion, OAuth redirect validation, tenant isolation and database restoration before launch.
-9. Publish the operator's real privacy contact, subprocessors, jurisdiction, retention and incident-response process.
-10. Obtain any required Garmin approval before public multi-user operation.
-
-## Scope limitations
-
-Deleting local tokens does not prove remote revocation at Garmin. Encryption at rest does not prevent a malicious or compromised operator from reading tokens or health responses in process memory. Users must trust the operator, Claude and the infrastructure providers, or self-host.
-
-The private Garmin API and SSO flow may change at any time. Automated login can encounter CAPTCHA, region blocks or rate limits; the connector must not bypass CAPTCHA or attempt to evade account controls.
+Garmin's API is private and can change. Anyone with access to your user account on this computer (or to your server) can use your Garmin connection. Signing out removes local tokens but does not prove that Garmin revoked them; change your Garmin password to end all sessions.

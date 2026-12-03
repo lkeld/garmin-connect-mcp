@@ -9,17 +9,33 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - uses: oven-sh/setup-bun@v2
       - run: npm ci
       - run: npm run check
-      - run: python3 -m py_compile auth-worker/worker.py
       - run: npm audit --omit=dev
+      - run: node scripts/smoke.mjs
+      - run: node scripts/compile.mjs --targets linux-x64 && node scripts/smoke.mjs build/bin/linux-x64/garmin-connect-mcp
       - run: docker build -t garmin-connect-mcp:ci .
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: oven-sh/setup-bun@v2
+      - run: npm ci
+      - run: SIGN_ID=- SKIP_NOTARIZE=1 packaging/macos/build.sh
+      - run: node scripts/smoke.mjs "dist/macos/Garmin Connect MCP.app/Contents/MacOS/garmin-connect-mcp"
