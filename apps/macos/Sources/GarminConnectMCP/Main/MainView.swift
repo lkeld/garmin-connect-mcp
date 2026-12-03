@@ -26,6 +26,26 @@ struct MainView: View {
                 }
             }
 
+            if model.restartToFinishUpdate {
+                Section {
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.clockwise.circle.fill").font(.title2).foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Restart Claude to finish updating").font(.headline)
+                            Text("Garmin Connect MCP \(model.status?.version ?? "") is installed, but your AI app is still using the previous version until it restarts.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if model.claudeIsRunning {
+                            Button("Restart Claude") { Task { await model.finishUpdateByRestartingClaude() } }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+
             Section { accountHeader }
 
             Section {

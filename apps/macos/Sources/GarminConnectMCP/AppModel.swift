@@ -43,6 +43,8 @@ final class AppModel: ObservableObject {
     /// A newer version that is ready to install (shown as a banner; Sparkle also installs it on quit).
     @Published var availableUpdate: String?
     @Published var backgroundAgentOn = false
+    /// An AI app is still running the helper from before this update; it needs a restart to use the new one.
+    @Published var restartToFinishUpdate = false
     /// An AI app that must be quit before Garmin can be added (Claude Desktop rewrites its config while running).
     @Published var restartBeforeConnect: ClientStatus?
 
@@ -84,6 +86,7 @@ final class AppModel: ObservableObject {
                 if phase == .main { BackgroundAgent.ensureRegistered() }
                 backgroundAgentOn = BackgroundAgent.isOn
                 await checkForUpdate()
+                restartToFinishUpdate = await Task.detached(priority: .utility) { StaleEngines.anyRunning() }.value
             }
         } catch {
             phase = .failed(error.localizedDescription)
@@ -133,6 +136,19 @@ final class AppModel: ObservableObject {
         } else {
             availableUpdate = nil
         }
+    }
+
+    /// Restart Claude (when it's the AI app running the old helper) so it loads the updated one.
+    func finishUpdateByRestartingClaude() async {
+        if let claude = clients.first(where: { $0.id == "claude-desktop" && $0.configured }), canRestart(claude) {
+            await restart(claude)
+            toast = "Claude restarted with the updated Garmin helper"
+        }
+        restartToFinishUpdate = await Task.detached(priority: .utility) { StaleEngines.anyRunning() }.value
+    }
+
+    var claudeIsRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.anthropic.claudefordesktop").isEmpty
     }
 
     func setBackgroundAgent(_ on: Bool) {
