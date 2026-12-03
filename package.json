@@ -1,6 +1,6 @@
 {
   "name": "garmin-connect-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Use your Garmin Connect data in Claude, ChatGPT, Cursor and other AI apps. Self-hosted, single-user MCP server with native desktop setup apps.",
   "license": "MIT",
   "type": "module",

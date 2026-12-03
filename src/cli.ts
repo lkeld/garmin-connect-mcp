@@ -318,7 +318,10 @@ async function commandServe(runtime: Runtime, args: Args): Promise<number> {
   const server = createGarminMcpServer(runtime, { rawApi: settings.rawApi });
   await server.connect(new StdioServerTransport());
   log('info', 'stdio_server_started', { version: VERSION });
-  const shutdown = (): void => { void server.close().finally(() => process.exit(0)); };
+  // Keeps the desktop app current even if nobody reopens it (silent, signed; see src/update/background.ts).
+  const { scheduleBackgroundUpdates } = await import('./update/background.js');
+  const stopUpdates = scheduleBackgroundUpdates(runtime.paths);
+  const shutdown = (): void => { stopUpdates(); void server.close().finally(() => process.exit(0)); };
   process.stdin.on('end', shutdown);
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);

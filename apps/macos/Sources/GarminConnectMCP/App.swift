@@ -2,7 +2,6 @@ import AppKit
 import Sparkle
 import SwiftUI
 
-@main
 struct GarminConnectMCPApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()

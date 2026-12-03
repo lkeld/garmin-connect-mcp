@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 — 2026-12-03
+
+- **Silent updates on Mac, even if the app is never reopened**: the background helper your AI app runs checks for updates every few hours and installs new versions invisibly (no window, no prompt). AI apps use the new version the next time they start.
+- Switching off "Install updates automatically" in the app also stops these background updates.
+
 ## 1.0.0 — 2026-12-03
 
 A ground-up rework: self-hosted only, one-click desktop setup, and far broader Garmin coverage.

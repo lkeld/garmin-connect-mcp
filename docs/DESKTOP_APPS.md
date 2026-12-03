@@ -165,6 +165,17 @@ All downloads are verified against the Ed25519 public key in `src/update/public-
     installer closes the engine if running, installs in place and relaunches the app.
   - Linux: `pkexec apt-get install -y <path.deb>` (Debian/Ubuntu) or `pkexec dnf install -y
     <path.rpm>` (`zypper --non-interactive install` on openSUSE), then offer **Restart App**.
+- **Background updates** (for people who never reopen the app): the engine's `serve` command — the
+  helper AI apps run every day — checks every 6 h (first check 2 min after start). When an update is
+  available for a `macos-app` or `windows-setup` install, it starts the app invisibly with
+  `--background-update` (macOS: `open -n -g -j -a <bundle> --args --background-update`; Windows:
+  `Garmin Connect MCP.exe --background-update` next to the engine). In that mode the app shows no
+  window, no Dock/taskbar icon and no prompts: it exits at once if another copy is open (that copy
+  updates itself), otherwise installs the signed update in place and exits without relaunching.
+  One attempt per version per 12 h (`background-update.json` in the data folder). The running engine
+  keeps working; AI apps load the new version the next time they start it. Off with
+  `GARMIN_MCP_AUTO_UPDATE=0`, or (macOS) the app's "Install updates automatically" switch.
+  Linux packages need an administrator password, so Linux keeps the one-click banner.
 - After any update, the app's first launch runs `repair-clients` so AI app configs point at the new engine.
 - Tell the user AI apps need a restart to pick up a new engine ("Restart Claude to use the new version").
 
@@ -178,5 +189,6 @@ All downloads are verified against the Ed25519 public key in `src/update/public-
 
 - `GARMIN_MCP_HOME=<temp dir>` isolates all engine data; `GARMIN_MCP_SECRET_STORE=file` avoids the real keychain.
 - `GARMIN_MCP_TEST_MODE=1` + `GARMIN_MCP_TEST_ORIGIN` + `scripts/fake-garmin.mjs` simulate Garmin end to end (ticket sign-in, password + MFA with code `123456`, API).
-- `GARMIN_MCP_UPDATE_URL` points update checks at a local `latest.json`.
+- `GARMIN_MCP_UPDATE_URL` points update checks at a local `latest.json`; `GARMIN_MCP_APPCAST_URL` points the
+  macOS background updater at a local appcast; `GARMIN_MCP_AUTO_UPDATE_DELAY_MS` shortens the first background check.
 - Apps accept `--screenshot <dir>` (or env `GARMIN_MCP_UI_SCREENSHOT_DIR`) to render each screen with sample data and save PNGs, then exit — used by CI to review every screen on every OS.
